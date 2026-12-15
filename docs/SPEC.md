@@ -15,10 +15,11 @@ Parcours type : j'importe mon plan, je retrace les murs, je passe en 3D, je cass
 | Vues 2D et 3D synchronisées | Les deux | Oui, étape 3 |
 | Outil de mesure | Kazaplan | Oui, étape 2 |
 | Catalogue de meubles | Les deux | Oui, générique et modifiable, étape 5 |
-| Produits de vraies marques | Les deux | Oui, par lien ou saisie, étape 6 |
+| Produits de vraies marques | Les deux | Oui, par lien ou saisie, étape 7 |
 | Couleurs des murs et des sols | Les deux | Oui, version simple, étape 5 |
+| Tracé des murs assisté depuis l'image | — | Oui, en local et avec validation, étape 6 |
 | Tableau des surfaces, liste de produits | Kazaplan | Oui, étapes 2 et 4 |
-| Captures et impression | Les deux | Oui, version simple, étape 7 |
+| Captures et impression | Les deux | Oui, version simple, étape 8 |
 | Plusieurs étages, escaliers, toiture | Kazaplan | Plus tard |
 | Rendu photoréaliste, 360°, vidéo | Les deux | Non |
 | Scan Lidar, réalité augmentée, IA | HomeByMe | Non |
@@ -33,6 +34,7 @@ Parcours type : j'importe mon plan, je retrace les murs, je passe en 3D, je cass
 - Mettre à l'échelle : cliquer deux points, saisir la distance réelle.
 - Tracer les murs en chaîne, avec accrochage aux extrémités, aux murs et aux angles de 45°.
 - Saisir la longueur exacte au clavier pendant le tracé.
+- Choisir le mode de tracé : **manuel**, ou **automatique** à partir de l'image de fond mise à l'échelle (accrochage aux traits, puis détection des murs). Les murs détectés sont des propositions : rien n'est ajouté sans validation. L'analyse se fait entièrement en local.
 - Régler épaisseur, hauteur et type de chaque mur.
 - Poser portes et fenêtres sur un mur ; elles suivent le mur.
 - Détecter les pièces fermées, les nommer, afficher leur surface.
@@ -97,7 +99,7 @@ Pour un mur porteur, l'application ne propose aucun prix par défaut : la ligne 
 
 ## Hors périmètre
 
-Reconnaissance automatique du plan, aspiration de catalogues, comptes, partage, mise en ligne, mobile, calcul de structure, plans de permis de construire.
+Reconnaissance du plan par un service en ligne, aspiration de catalogues, comptes, partage, mise en ligne, mobile, calcul de structure, plans de permis de construire.
 
 ## Qualité attendue
 

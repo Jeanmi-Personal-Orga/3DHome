@@ -29,7 +29,7 @@ La vue Existant est en lecture seule une fois qu'un mur a été démoli ou ajout
 | Outil | Touche | Comportement |
 |---|---|---|
 | Sélection | V | Clic pour choisir, glisser pour déplacer |
-| Mur | M | Clics en chaîne, Échap ou double-clic pour finir |
+| Mur | M | Clics en chaîne, Échap ou double-clic pour finir. Mode Manuel ou Automatique (étape 6) |
 | Porte | P | Se place sur le mur survolé |
 | Fenêtre | F | Idem |
 | Couper | C | Clic sur le mur à diviser |

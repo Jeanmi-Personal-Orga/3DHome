@@ -196,7 +196,7 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 
 Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l'ordre est ambigu, laisser l'utilisateur attribuer les valeurs. Attention aux dimensions du colis.
 
-**Non vérifié à la rédaction :** ce que les pages IKEA et But exposent réellement, si elles acceptent une lecture automatique, et ce que leurs conditions d'utilisation prévoient. À contrôler au début de l'étape 6. En cas de refus (403, CAPTCHA, page vide), message simple et formulaire manuel. Ne pas tenter de contourner.
+**Non vérifié à la rédaction :** ce que les pages IKEA et But exposent réellement, si elles acceptent une lecture automatique, et ce que leurs conditions d'utilisation prévoient. À contrôler au début de l'étape 7. En cas de refus (403, CAPTCHA, page vide), message simple et formulaire manuel. Ne pas tenter de contourner.
 
 Les tests utilisent des pages HTML fictives dans `fixtures/`, jamais les vrais sites.
 
