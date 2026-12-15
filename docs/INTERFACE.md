@@ -6,6 +6,8 @@ Application de bureau, largeur minimale 1200 px. Le plan occupe le plus de place
 
 Liste des projets (nom, date, surface, total), bouton « Nouveau projet », bouton « Importer un projet ». S'il n'y a aucun projet, proposer aussi « Ouvrir l'appartement d'exemple ».
 
+Sur chaque projet : Ouvrir, Dupliquer (« … (copie) »), Exporter (un fichier `.monplan3d.json`, images comprises), Supprimer (avec confirmation). « Importer un projet » relit un tel fichier ; si le projet existe déjà, l'importé est rangé à côté sous « … (importé) », sans rien écraser. Un fichier abîmé est signalé, n'est jamais modifié, et propose ses versions précédentes (date, nom) avec « Restaurer » ; le fichier abîmé est alors gardé de côté.
+
 ## Éditeur
 
 ```

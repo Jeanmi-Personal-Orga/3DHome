@@ -102,9 +102,9 @@ Commencer par contrôler, sur un ou deux liens fournis par l'utilisateur, ce que
 
 Export et import d'un projet complet, capture de la 3D, impression du plan avec surfaces et budget, duplication de projet, réglages, messages d'erreur.
 
-- [ ] Un projet exporté puis réimporté est identique, image comprise
+- [x] Un projet exporté puis réimporté est identique, image comprise
 - [ ] L'impression tient sur des pages A4 lisibles
-- [ ] Un fichier de projet abîmé n'est pas écrasé et une version précédente peut être restaurée
+- [x] Un fichier de projet abîmé n'est pas écrasé et une version précédente peut être restaurée
 - [ ] Le parcours complet passe dans Playwright : ouvrir, casser, meubler, vérifier le total
 
 ## Idées pour plus tard

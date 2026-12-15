@@ -5,6 +5,11 @@ import { PROJECT_ID_PATTERN, parseProject, type Project } from '../src/core/sche
 
 export const KEPT_VERSIONS = 5
 
+/** Version précédente d'un projet : nom du fichier, date d'enregistrement, et nom du projet si elle est lisible. */
+export type VersionInfo = { version: string; savedAt: string; name: string | null; valid: boolean }
+
+const VERSION_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json$/
+
 export type ProjectSummary = { id: string; name: string; updatedAt: string } | { id: string; invalid: true; errors: string[] }
 
 export class Storage {
@@ -82,6 +87,57 @@ export class Storage {
     } catch {
       return []
     }
+  }
+
+  /** Versions précédentes, de la plus récente à la plus ancienne, chacune vérifiée. */
+  async versionInfos(id: string): Promise<VersionInfo[]> {
+    if (!Storage.isValidId(id)) return []
+    const out: VersionInfo[] = []
+    for (const version of (await this.versions(id)).filter((v) => VERSION_PATTERN.test(v)).reverse()) {
+      const [date, time] = version.slice(0, -5).split('T') as [string, string]
+      const savedAt = `${date}T${time.slice(0, 8).replace(/-/g, ':')}.${time.slice(9, 12)}Z`
+      let name: string | null = null
+      let valid = false
+      try {
+        const r = parseProject(JSON.parse(await readFile(join(this.versionsDir, id, version), 'utf8')))
+        if (r.ok) {
+          valid = r.project.id === id
+          name = r.project.name
+        }
+      } catch {
+        // illisible : signalée comme non restaurable
+      }
+      out.push({ version, savedAt, name, valid })
+    }
+    return out
+  }
+
+  /**
+   * Remet une version précédente en place. Le fichier actuel n'est jamais perdu : lisible, il devient une version
+   * précédente (comme à chaque enregistrement) ; abîmé, il est mis de côté sous `<date>.abime` dans le même dossier.
+   */
+  async restore(id: string, version: string): Promise<{ ok: true; project: Project } | { ok: false; reason: string }> {
+    if (!Storage.isValidId(id) || !VERSION_PATTERN.test(version)) return { ok: false, reason: 'Version inconnue.' }
+    let data: unknown
+    try {
+      data = JSON.parse(await readFile(join(this.versionsDir, id, version), 'utf8'))
+    } catch {
+      return { ok: false, reason: 'Cette version est introuvable ou illisible.' }
+    }
+    const r = parseProject(data)
+    if (!r.ok || r.project.id !== id) return { ok: false, reason: 'Cette version est abîmée elle aussi : choisis-en une autre.' }
+    const current = await this.read(id)
+    if (current.kind === 'invalid') {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+      await mkdir(join(this.versionsDir, id), { recursive: true })
+      await rename(this.file(id), join(this.versionsDir, id, `${stamp}.abime`))
+    }
+    await this.write(r.project)
+    return { ok: true, project: r.project }
+  }
+
+  async exists(id: string): Promise<boolean> {
+    return (await this.read(id)).kind !== 'missing'
   }
 
   async remove(id: string): Promise<boolean> {

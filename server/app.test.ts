@@ -198,3 +198,88 @@ describe('interface compilée', () => {
     await rm(web, { recursive: true, force: true })
   })
 })
+
+describe('export, import, duplication et restauration', () => {
+  /** PNG minimal valide (1 × 1). */
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360f8cfc0f01f0005000201a5f9e2c50000000049454e44ae426082', 'hex')
+  const upload = async () =>
+    (await (await app.request('/api/images', { method: 'POST', headers: { ...local, 'content-type': 'image/png' }, body: png })).json()) as { id: string }
+  const get = async (id: string) => (await app.request(`/api/projects/${id}`, { headers: local })).json()
+
+  it('un projet exporté puis réimporté est identique, image comprise', async () => {
+    const { id: imageId } = await upload()
+    const project = { ...fixture, background: { imageId, mmPerPixel: 20, x: 0, y: 0, opacity: 0.5, locked: false } }
+    expect((await put('appartement-test', project)).status).toBe(200)
+    const res = await app.request('/api/projects/appartement-test/export', { headers: local })
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="appartement-de-test.monplan3d.json"')
+    const file = await res.json()
+    expect(file.images).toEqual([{ id: imageId, data: png.toString('base64') }])
+
+    // Dans un autre dossier de données (autre ordinateur) : projet et image identiques.
+    const other = await mkdtemp(join(tmpdir(), 'plan3d-'))
+    const app2 = createApp(other)
+    const r = await (await app2.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(file) })).json()
+    expect(r).toEqual({ ok: true, id: 'appartement-test', renamed: false })
+    expect(await (await app2.request('/api/projects/appartement-test', { headers: local })).json()).toEqual(project)
+    const img = await app2.request(`/api/images/${imageId}`, { headers: local })
+    expect(Buffer.from(await img.arrayBuffer()).equals(png)).toBe(true)
+    await rm(other, { recursive: true, force: true })
+  })
+
+  it('réimporter à côté de l’original ne l’écrase pas', async () => {
+    expect((await put('appartement-test', fixture)).status).toBe(200)
+    const file = await (await app.request('/api/projects/appartement-test/export', { headers: local })).json()
+    const r = await (await app.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(file) })).json()
+    expect(r).toEqual({ ok: true, id: 'appartement-test-2', renamed: true })
+    expect((await get('appartement-test-2')).name).toBe('Appartement de test (importé)')
+    expect(await get('appartement-test')).toEqual(fixture)
+  })
+
+  it('refuse un fichier qui n’est pas un export, ou dont une image manque', async () => {
+    const bad = await app.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(fixture) })
+    expect(bad.status).toBe(400)
+    expect((await bad.json()).error).toBe('Ce fichier n’est pas un projet exporté par Mon Plan 3D.')
+    const project = { ...fixture, background: { imageId: 'a'.repeat(24), mmPerPixel: 20, x: 0, y: 0, opacity: 0.5, locked: false } }
+    const file = { format: 'mon-plan-3d', version: 1, exportedAt: '2026-12-15T10:00:00.000Z', project, images: [] }
+    const missing = await app.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(file) })
+    expect(missing.status).toBe(400)
+    expect((await missing.json()).error).toMatch(/Image absente/)
+    expect(await (await app.request('/api/projects', { headers: local })).json()).toEqual([])
+  })
+
+  it('duplique un projet sous un nouveau nom', async () => {
+    expect((await put('appartement-test', fixture)).status).toBe(200)
+    const r = await (await app.request('/api/projects/appartement-test/duplicate', { method: 'POST', headers: local })).json()
+    expect(r).toEqual({ ok: true, id: 'appartement-test-2' })
+    const copy = await get('appartement-test-2')
+    expect(copy.name).toBe('Appartement de test (copie)')
+    expect({ ...copy, id: fixture.id, name: fixture.name, updatedAt: fixture.updatedAt }).toEqual(fixture)
+  })
+
+  it('un fichier abîmé se restaure depuis une version précédente, sans être perdu', async () => {
+    expect((await put('appartement-test', { ...fixture, name: 'Version 1' })).status).toBe(200)
+    expect((await put('appartement-test', { ...fixture, name: 'Version 2' })).status).toBe(200)
+    const file = join(dir, 'projects', 'appartement-test.json')
+    await writeFile(file, '{ abîmé')
+    const versions = await (await app.request('/api/projects/appartement-test/versions', { headers: local })).json()
+    expect(versions).toHaveLength(1)
+    expect(versions[0]).toMatchObject({ name: 'Version 1', valid: true })
+    expect(versions[0].savedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+
+    const r = await app.request('/api/projects/appartement-test/restore', { method: 'POST', headers: json, body: JSON.stringify({ version: versions[0].version }) })
+    expect(await r.json()).toEqual({ ok: true, name: 'Version 1' })
+    expect((await get('appartement-test')).name).toBe('Version 1')
+    // Le fichier abîmé est gardé de côté.
+    const kept = (await readdir(join(dir, 'projects', '.versions', 'appartement-test'))).filter((f) => f.endsWith('.abime'))
+    expect(kept).toHaveLength(1)
+    expect(await readFile(join(dir, 'projects', '.versions', 'appartement-test', kept[0]!), 'utf8')).toBe('{ abîmé')
+  })
+
+  it('refuse une version inventée ou un chemin détourné', async () => {
+    expect((await put('appartement-test', fixture)).status).toBe(200)
+    for (const version of ['../../appartement-test.json', 'x.json', '']) {
+      const r = await app.request('/api/projects/appartement-test/restore', { method: 'POST', headers: json, body: JSON.stringify({ version }) })
+      expect(r.status).toBe(400)
+    }
+  })
+})

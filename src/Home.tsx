@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError, type ProjectSummary } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, ApiError, type ProjectSummary, type VersionInfo } from './api'
 import { createEmptyProject, parseProject } from './core/schema'
 import example from '../fixtures/appartement-test.json'
 
@@ -10,6 +10,8 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [name, setName] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+  const importInput = useRef<HTMLInputElement>(null)
 
   const refresh = useCallback(() => {
     api
@@ -37,6 +39,29 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
       onOpen(r.project.id)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Ouverture impossible.')
+    }
+  }
+
+  const fail = (e: unknown, fallback: string) => setError(e instanceof ApiError ? [e.message, ...e.details].join(' ') : fallback)
+
+  const duplicate = async (id: string) => {
+    try {
+      await api.duplicate(id)
+      setError(null)
+      refresh()
+    } catch (e) {
+      fail(e, 'Duplication impossible.')
+    }
+  }
+
+  const importFile = async (file: File) => {
+    try {
+      const r = await api.importProject(file)
+      setError(null)
+      setNotice(r.renamed ? 'Projet importé. Un projet du même nom existait : le projet importé est rangé à côté, sous un autre nom.' : 'Projet importé.')
+      refresh()
+    } catch (e) {
+      fail(e, 'Import impossible.')
     }
   }
 
@@ -72,12 +97,33 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
           <button className="btn btn-primary" type="submit">
             Nouveau projet
           </button>
+          <button className="btn" type="button" onClick={() => importInput.current?.click()} data-testid="project-import">
+            Importer un projet
+          </button>
+          <input
+            ref={importInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            data-testid="project-import-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (f) void importFile(f)
+            }}
+          />
         </form>
       </header>
 
       {error && (
         <div className="banner-error" role="alert" style={{ marginBottom: 24 }}>
           {error}
+        </div>
+      )}
+
+      {notice && (
+        <div className="callout" role="status" style={{ marginBottom: 24 }} data-testid="home-notice">
+          {notice}
         </div>
       )}
 
@@ -103,6 +149,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
                   <p className="meta" style={{ color: 'var(--error)' }}>
                     ⚠ Fichier abîmé : il n’a pas été modifié.
                   </p>
+                  <Restore id={p.id} onRestored={(n) => (setNotice(`« ${n} » est restauré. Le fichier abîmé est gardé de côté.`), refresh())} />
                 </>
               ) : (
                 <>
@@ -112,9 +159,17 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
               )}
               <div className="actions">
                 {!('invalid' in p) && (
-                  <button className="btn" type="button" onClick={() => onOpen(p.id)}>
-                    Ouvrir
-                  </button>
+                  <>
+                    <button className="btn" type="button" onClick={() => onOpen(p.id)}>
+                      Ouvrir
+                    </button>
+                    <button className="btn" type="button" onClick={() => void duplicate(p.id)} data-testid="project-duplicate">
+                      Dupliquer
+                    </button>
+                    <a className="btn" href={api.exportUrl(p.id)} download data-testid="project-export">
+                      Exporter
+                    </a>
+                  </>
                 )}
                 <button className="btn btn-link btn-danger" type="button" onClick={() => void remove(p)}>
                   Supprimer
@@ -124,6 +179,52 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** Fichier abîmé : liste des versions précédentes, chacune restaurable si elle est lisible. */
+function Restore({ id, onRestored }: { id: string; onRestored: (name: string) => void }) {
+  const [versions, setVersions] = useState<VersionInfo[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    api
+      .versions(id)
+      .then(setVersions)
+      .catch(() => setError('Versions précédentes illisibles.'))
+  }, [id])
+  const restore = async (v: VersionInfo) => {
+    if (!window.confirm(`Remplacer le fichier abîmé par la version du ${dateFr.format(new Date(v.savedAt))} ?`)) return
+    try {
+      const r = await api.restore(id, v.version)
+      onRestored(r.name)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Restauration impossible.')
+    }
+  }
+  if (error) return <p className="meta">{error}</p>
+  if (!versions) return null
+  if (versions.length === 0) return <p className="meta">Aucune version précédente n’a été gardée.</p>
+  return (
+    <div className="versions" data-testid="project-versions">
+      <p className="meta">Versions précédentes :</p>
+      <ul>
+        {versions.map((v) => (
+          <li key={v.version}>
+            <span>
+              {dateFr.format(new Date(v.savedAt))}
+              {v.name ? ` · ${v.name}` : ''}
+            </span>
+            {v.valid ? (
+              <button className="btn btn-small" type="button" onClick={() => void restore(v)} data-testid="version-restore">
+                Restaurer
+              </button>
+            ) : (
+              <span className="meta">abîmée aussi</span>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

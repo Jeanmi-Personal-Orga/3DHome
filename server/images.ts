@@ -37,6 +37,24 @@ export class ImageStore {
     return { ok: true, id }
   }
 
+  /**
+   * Import d'un projet : garde l'identifiant d'origine s'il est libre, ou s'il désigne déjà exactement la même image ;
+   * sinon l'image reçoit un nouvel identifiant. Le contenu est vérifié comme pour un envoi.
+   */
+  async restore(id: string, bytes: Uint8Array): Promise<{ ok: true; id: string } | { ok: false; reason: string }> {
+    if (!IMAGE_ID_PATTERN.test(id)) return this.save(bytes)
+    const existing = await this.read(id)
+    if (existing) return Buffer.compare(Buffer.from(existing.bytes), Buffer.from(bytes)) === 0 ? { ok: true, id } : this.save(bytes)
+    if (bytes.length > MAX_IMAGE_BYTES) return { ok: false, reason: 'Image trop lourde : 20 Mo au maximum.' }
+    const ext = sniffImage(bytes)
+    if (!ext) return { ok: false, reason: 'Une image du fichier n’est ni PNG, ni JPG, ni WebP.' }
+    await mkdir(this.dir, { recursive: true })
+    const target = join(this.dir, `${id}.${ext}`)
+    await writeFile(`${target}.tmp`, bytes)
+    await rename(`${target}.tmp`, target)
+    return { ok: true, id }
+  }
+
   async read(id: string): Promise<{ bytes: Uint8Array; type: string } | null> {
     if (!IMAGE_ID_PATTERN.test(id)) return null
     let files: string[]

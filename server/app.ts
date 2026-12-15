@@ -3,7 +3,8 @@ import { bodyLimit } from 'hono/body-limit'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { relative } from 'node:path'
 import { ImageStore, MAX_IMAGE_BYTES } from './images'
-import { parseProject } from '../src/core/schema'
+import { parseProject, type Project } from '../src/core/schema'
+import { duplicateProject, exportFileName, makeProjectFile, parseProjectFile, projectImageIds, remapImages } from '../src/core/projectFile'
 import { Storage } from './storage'
 import { LibraryStore } from './library'
 import { parseLibrary } from '../src/core/library'
@@ -79,6 +80,80 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
       return c.json({ error: 'Le fichier existant est abîmé : il n’a pas été écrasé.' }, 409)
     await storage.write(r.project)
     return c.json({ ok: true, updatedAt: r.project.updatedAt })
+  })
+
+  const freeId = async (base: string) => {
+    const stem = base.slice(0, 50).replace(/-+$/, '') || 'projet'
+    for (let i = 2; ; i++) {
+      const id = `${stem}-${i}`
+      if (!(await storage.exists(id))) return id
+    }
+  }
+
+  /** Projet complet, images comprises, en un seul fichier à télécharger. */
+  app.get('/api/projects/:id/export', async (c) => {
+    const id = c.req.param('id')
+    if (!Storage.isValidId(id)) return c.json({ error: 'Identifiant de projet invalide.' }, 400)
+    const r = await storage.read(id)
+    if (r.kind === 'missing') return c.json({ error: 'Projet introuvable.' }, 404)
+    if (r.kind === 'invalid') return c.json({ error: 'Ce fichier de projet est abîmé : restaure d’abord une version précédente.' }, 422)
+    const embedded = []
+    for (const imageId of projectImageIds(r.project)) {
+      const img = await images.read(imageId)
+      if (!img) return c.json({ error: `Image introuvable (${imageId}) : l’export serait incomplet.` }, 409)
+      embedded.push({ id: imageId, data: Buffer.from(img.bytes).toString('base64') })
+    }
+    const file = makeProjectFile(r.project, embedded, new Date().toISOString())
+    c.header('content-disposition', `attachment; filename="${exportFileName(r.project)}"`)
+    return c.json(file)
+  })
+
+  /** Réimporte un fichier exporté. Un projet existant n'est jamais écrasé : en cas de doublon, nouvel identifiant. */
+  app.post('/api/projects/import', bodyLimit({ maxSize: 200 * 1024 * 1024, onError: (c) => c.json({ error: 'Fichier trop lourd.' }, 413) }), async (c) => {
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      return c.json({ error: 'Ce fichier n’est pas un projet exporté par Mon Plan 3D.' }, 400)
+    }
+    const f = parseProjectFile(body)
+    if (!f.ok) return c.json({ error: f.errors[0], details: f.errors.slice(1) }, 400)
+    const map = new Map<string, string>()
+    for (const img of f.file.images) {
+      const saved = await images.restore(img.id, new Uint8Array(Buffer.from(img.data, 'base64')))
+      if (!saved.ok) return c.json({ error: saved.reason }, 400)
+      if (saved.id !== img.id) map.set(img.id, saved.id)
+    }
+    let project: Project = remapImages(f.file.project, map)
+    const renamed = await storage.exists(project.id)
+    if (renamed) project = { ...project, id: await freeId(project.id), name: `${project.name} (importé)` }
+    await storage.write(project)
+    return c.json({ ok: true, id: project.id, renamed })
+  })
+
+  app.post('/api/projects/:id/duplicate', async (c) => {
+    const id = c.req.param('id')
+    if (!Storage.isValidId(id)) return c.json({ error: 'Identifiant de projet invalide.' }, 400)
+    const r = await storage.read(id)
+    if (r.kind === 'missing') return c.json({ error: 'Projet introuvable.' }, 404)
+    if (r.kind === 'invalid') return c.json({ error: 'Ce fichier de projet est abîmé : restaure d’abord une version précédente.' }, 422)
+    const copy = duplicateProject(r.project, await freeId(id), `${r.project.name} (copie)`, new Date().toISOString())
+    await storage.write(copy)
+    return c.json({ ok: true, id: copy.id })
+  })
+
+  app.get('/api/projects/:id/versions', async (c) => {
+    const id = c.req.param('id')
+    if (!Storage.isValidId(id)) return c.json({ error: 'Identifiant de projet invalide.' }, 400)
+    return c.json(await storage.versionInfos(id))
+  })
+
+  app.post('/api/projects/:id/restore', bodyLimit({ maxSize: 1000 }), async (c) => {
+    const id = c.req.param('id')
+    if (!Storage.isValidId(id)) return c.json({ error: 'Identifiant de projet invalide.' }, 400)
+    const body = (await c.req.json().catch(() => null)) as { version?: unknown } | null
+    const r = await storage.restore(id, typeof body?.version === 'string' ? body.version : '')
+    return r.ok ? c.json({ ok: true, name: r.project.name }) : c.json({ error: r.reason }, 400)
   })
 
   app.delete('/api/projects/:id', async (c) => {

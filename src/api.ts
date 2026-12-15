@@ -3,6 +3,8 @@ import type { Project } from './core/schema'
 import type { Library } from './core/library'
 import type { PreviewResult } from './core/productImport'
 
+export type VersionInfo = { version: string; savedAt: string; name: string | null; valid: boolean }
+
 export type ProjectSummary = { id: string; name: string; updatedAt: string } | { id: string; invalid: true; errors: string[] }
 
 export class ApiError extends Error {
@@ -55,5 +57,16 @@ export const api = {
     }),
   uploadImage: (file: Blob) =>
     call<{ id: string }>('/api/images', { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file }),
+  duplicate: (id: string) => call<{ ok: true; id: string }>(`/api/projects/${encodeURIComponent(id)}/duplicate`, { method: 'POST' }),
+  exportUrl: (id: string) => `/api/projects/${encodeURIComponent(id)}/export`,
+  importProject: (file: Blob) =>
+    call<{ ok: true; id: string; renamed: boolean }>('/api/projects/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: file }),
+  versions: (id: string) => call<VersionInfo[]>(`/api/projects/${encodeURIComponent(id)}/versions`),
+  restore: (id: string, version: string) =>
+    call<{ ok: true; name: string }>(`/api/projects/${encodeURIComponent(id)}/restore`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ version }),
+    }),
   remove: (id: string) => call<{ ok: true }>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }

@@ -178,6 +178,10 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 |---|---|
 | `GET /api/projects` | Liste |
 | `GET`, `PUT`, `DELETE /api/projects/:id` | Lire, enregistrer, supprimer |
+| `GET /api/projects/:id/export` | Télécharger le projet complet, images comprises |
+| `POST /api/projects/import` | Réimporter un fichier exporté |
+| `POST /api/projects/:id/duplicate` | Dupliquer un projet |
+| `GET /api/projects/:id/versions`, `POST /api/projects/:id/restore` | Versions précédentes, restauration |
 | `POST /api/images`, `GET /api/images/:id` | Images (PNG, JPG, WebP, 20 Mo maximum) |
 | `POST /api/products/preview` | Lire une page produit |
 | `POST /api/products/image` | Télécharger la photo d'un produit, après validation |
@@ -187,6 +191,13 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 - Un projet = `data/projects/<id>.json`. Valider le format des identifiants pour empêcher de sortir du dossier.
 - Écrire dans un fichier temporaire puis le renommer ; conserver les 5 versions précédentes.
 - Sauvegarde automatique une seconde après la dernière modification. Afficher « Enregistré » seulement après la réponse du serveur.
+- Versions précédentes dans `data/projects/.versions/<id>/<date>.json`. Restaurer une version la remet en place : le fichier actuel, s'il est lisible, devient une version précédente ; s'il est abîmé, il est gardé sous `<date>.abime` (jamais supprimé). Seule une version lisible, du même projet, peut être restaurée.
+
+## Export d'un projet
+
+Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan, photos des produits) y sont ; il manque une image : l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`).
+
+À l'import : le format, le projet (mêmes règles qu'un enregistrement) et la présence de chaque image sont vérifiés ; chaque image est relue (PNG, JPG ou WebP). Une image garde son identifiant s'il est libre ou s'il désigne déjà la même image, sinon elle en reçoit un nouveau et le projet est mis à jour. Le projet garde son identifiant s'il est libre ; sinon il est rangé à côté, sous un nouvel identifiant et le nom « … (importé) ». Ainsi, un projet exporté puis réimporté ailleurs est identique, image comprise.
 
 ## Import d'un produit
 
