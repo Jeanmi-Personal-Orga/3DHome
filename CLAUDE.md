@@ -33,6 +33,8 @@ Si deux documents se contredisent, demande. Ne choisis pas en silence.
 
 Versions publiées au 15/12/2026, comme repère : three 0.187, fiber 9.8, drei 10.7, react 19.3, vite 8.4, zustand 5.1, zundo 2.3, zod 4.6, hono 5.0, vitest 5.1, typescript 7.0. Attention : fiber 9.8 exige React `>=19 <19.4`. Vérifie les compatibilités à l'installation et garde le fichier de verrouillage. Si TypeScript 7 bloque un outil, prends la dernière version 5 ou 6 compatible et dis-le.
 
+**Choix fait à l'étape 1 :** TypeScript 6.0.3. typescript-eslint 8.76 refuse TypeScript 7.0 (« typescript-eslint does not support TS 7.0 »).
+
 N'ajoute pas d'autre dépendance sans expliquer pourquoi.
 
 ## Structure

@@ -1,0 +1,107 @@
+import { mkdtemp, readdir, rm, writeFile, readFile, mkdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { serve } from '@hono/node-server'
+import type { AddressInfo } from 'node:net'
+import fixture from '../fixtures/appartement-test.json'
+import { createApp } from './app'
+import { KEPT_VERSIONS } from './storage'
+
+let dir: string
+let app: ReturnType<typeof createApp>
+const local = { host: '127.0.0.1:5174' }
+const json = { ...local, 'content-type': 'application/json' }
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'plan3d-'))
+  app = createApp(dir)
+})
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true })
+})
+
+const put = (id: string, body: unknown, headers: Record<string, string> = json) =>
+  app.request(`/api/projects/${id}`, { method: 'PUT', headers, body: JSON.stringify(body) })
+
+describe('API des projets', () => {
+  it('enregistre, liste, relit et supprime un projet', async () => {
+    expect((await put('appartement-test', fixture)).status).toBe(200)
+    const list = await (await app.request('/api/projects', { headers: local })).json()
+    expect(list).toEqual([{ id: 'appartement-test', name: 'Appartement de test', updatedAt: fixture.updatedAt }])
+    const back = await (await app.request('/api/projects/appartement-test', { headers: local })).json()
+    expect(back).toEqual(fixture)
+    expect((await app.request('/api/projects/appartement-test', { method: 'DELETE', headers: local })).status).toBe(200)
+    expect((await app.request('/api/projects/appartement-test', { headers: local })).status).toBe(404)
+  })
+
+  it('refuse un projet invalide sans rien écrire', async () => {
+    const r = await put('appartement-test', { ...fixture, walls: 'non' })
+    expect(r.status).toBe(400)
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('refuse un identifiant qui sortirait du dossier', async () => {
+    expect((await app.request('/api/projects/..%2F..%2Fetc', { headers: local })).status).toBe(400)
+    expect((await put('..', fixture)).status).toBeGreaterThanOrEqual(400) // l'URL est normalisée : aucune route
+    expect((await put('..%2Fsecret', fixture)).status).toBe(400)
+    expect((await put('Majuscules', { ...fixture, id: 'Majuscules' })).status).toBe(400)
+    expect(await readdir(dir)).toEqual([])
+  })
+
+  it('refuse un identifiant qui ne correspond pas au contenu', async () => {
+    expect((await put('autre', fixture)).status).toBe(400)
+  })
+
+  it('garde les 5 versions précédentes', async () => {
+    for (let i = 0; i < KEPT_VERSIONS + 3; i++) {
+      const r = await put('appartement-test', { ...fixture, name: `v${i}` })
+      expect(r.status).toBe(200)
+      await new Promise((res) => setTimeout(res, 2))
+    }
+    const versions = await readdir(join(dir, 'projects', '.versions', 'appartement-test'))
+    expect(versions).toHaveLength(KEPT_VERSIONS)
+    const latest = JSON.parse(await readFile(join(dir, 'projects', 'appartement-test.json'), 'utf8'))
+    expect(latest.name).toBe(`v${KEPT_VERSIONS + 2}`)
+  })
+
+  it('n’écrase jamais un fichier abîmé et le signale', async () => {
+    await mkdir(join(dir, 'projects'), { recursive: true })
+    const file = join(dir, 'projects', 'appartement-test.json')
+    await writeFile(file, '{ abîmé')
+    const get = await app.request('/api/projects/appartement-test', { headers: local })
+    expect(get.status).toBe(422)
+    expect((await put('appartement-test', fixture)).status).toBe(409)
+    expect(await readFile(file, 'utf8')).toBe('{ abîmé')
+  })
+})
+
+describe('accès local uniquement', () => {
+  it('refuse un en-tête Host qui n’est pas local', async () => {
+    const r = await app.request('/api/projects', { headers: { host: '192.168.1.20:5174' } })
+    expect(r.status).toBe(403)
+    const r2 = await app.request('/api/projects', { headers: { host: 'attaquant.example:5174' } })
+    expect(r2.status).toBe(403)
+  })
+
+  it('refuse une page d’un autre site, même vers 127.0.0.1', async () => {
+    const r = await put('appartement-test', fixture, { ...json, origin: 'https://attaquant.example' })
+    expect(r.status).toBe(403)
+  })
+
+  it('accepte la page locale', async () => {
+    const r = await put('appartement-test', fixture, { ...json, origin: 'http://127.0.0.1:5173' })
+    expect(r.status).toBe(200)
+  })
+
+  it('le serveur n’écoute que sur 127.0.0.1', async () => {
+    const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 })
+    await new Promise((res) => server.once('listening', res))
+    expect((server.address() as AddressInfo).address).toBe('127.0.0.1')
+    server.close()
+    // Et le point d'entrée réel utilise bien cette adresse.
+    const main = await readFile(join(import.meta.dirname, 'main.ts'), 'utf8')
+    expect(main).toMatch(/HOST = '127\.0\.0\.1'/)
+    expect(main).toMatch(/hostname: HOST/)
+  })
+})
