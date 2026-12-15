@@ -72,6 +72,14 @@ test('liste CSV : aperçu, lignes fautives signalées, ajout en une opération, 
   await expect(page.getByTestId('budget')).toContainText('Lit 160')
   await expect(page.getByTestId('budget')).toContainText('à renseigner')
 
+  // Supprimer le meuble du plan garde le produit dans « Mes produits ».
+  await page.keyboard.press('v')
+  await page.locator('[data-item-id]').first().click()
+  await page.keyboard.press('Delete')
+  await expect(page.locator('[data-item-id]')).toHaveCount(0)
+  await expect(mine(page)).toHaveCount(4)
+  await expect(mine(page).filter({ hasText: 'Lit 160' })).toHaveCount(1)
+
   expect(requests.filter((u) => !u.startsWith('http://127.0.0.1:5173/'))).toEqual([])
 })
 

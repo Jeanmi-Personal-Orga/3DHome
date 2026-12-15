@@ -100,7 +100,7 @@ type Work = {
 }
 ```
 
-Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Les fichiers sont validés à l'ouverture ; un fichier invalide donne un message clair et n'est jamais écrasé.
+Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Supprimer un objet garde sa fiche dans « Mes produits », sauf si c'est une simple copie d'une entrée du catalogue (sans prix, lien, marque ni image) que plus aucun objet n'utilise. Les fichiers sont validés à l'ouverture ; un fichier invalide donne un message clair et n'est jamais écrasé.
 
 ## Géométrie
 

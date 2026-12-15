@@ -91,11 +91,13 @@ export function snapItem(p: Project, pt: Vec, size: { width: number; depth: numb
 
 // ——— Poser ———
 
+/** Fiche identique à l'entrée du catalogue, sans prix, lien ni marque : elle se recrée à l'identique. */
+const isCatalogCopy = (x: Product, c: CatalogEntry) =>
+  x.category === c.category && x.name === c.name && x.url === null && x.brand === null && x.imageId === null && x.width === c.width && x.depth === c.depth && x.height === c.height && x.price === null
+
 /** Fiche générique d'une entrée du catalogue, réutilisée si elle existe déjà telle quelle dans le projet. */
 function genericProduct(p: Project, c: CatalogEntry): { project: Project; product: Product } {
-  const same = p.products.find(
-    (x) => x.category === c.category && x.name === c.name && x.url === null && x.brand === null && x.width === c.width && x.depth === c.depth && x.height === c.height && x.price === null,
-  )
+  const same = p.products.find((x) => isCatalogCopy(x, c))
   if (same) return { project: p, product: same }
   const product: Product = {
     id: nextId('p', p.products),
@@ -206,12 +208,18 @@ export function duplicateItem(p: Project, itemId: string): Result<{ itemId: stri
   return ok({ ...p, items: [...p.items, copy] }, { itemId: copy.id })
 }
 
-/** Supprime un objet, et sa fiche si plus aucun objet ne l'utilise. */
+/**
+ * Supprime un objet. Sa fiche reste dans « Mes produits » (produit importé, prix saisi…), sauf si c'est une simple
+ * copie d'une entrée du catalogue que plus aucun objet n'utilise : elle se recrée à l'identique.
+ */
 export function deleteItem(p: Project, itemId: string): Result<null> {
   const i = p.items.find((x) => x.id === itemId)
   if (!i) return fail('Objet introuvable.')
   const items = p.items.filter((x) => x.id !== itemId)
-  const products = items.some((x) => x.productId === i.productId) ? p.products : p.products.filter((x) => x.id !== i.productId)
+  const pr = p.products.find((x) => x.id === i.productId)
+  const entry = pr && CATALOG.find((c) => isCatalogCopy(pr, c))
+  const unused = !items.some((x) => x.productId === i.productId)
+  const products = unused && entry ? p.products.filter((x) => x.id !== i.productId) : p.products
   return ok({ ...p, items, products }, null)
 }
 

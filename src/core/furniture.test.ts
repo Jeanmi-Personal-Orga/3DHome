@@ -188,9 +188,20 @@ describe('« Je l’ai déjà », tourner, dupliquer, supprimer', () => {
     expect(copy.productId).toBe('p2')
     expect(computeBudget(d.project).furniture).toBe(84900 + 35000)
   })
-  it('supprimer le dernier objet d’une fiche supprime la fiche', () => {
+  it('supprimer le dernier objet d’une fiche garde la fiche dans « Mes produits »', () => {
+    // p1 a un prix : c'est un produit de l'utilisateur, pas une copie du catalogue.
     const p = must(deleteItem(load(), 'i1')).project
-    expect(p.products.find((x) => x.id === 'p1')).toBeUndefined()
+    expect(p.items.find((x) => x.id === 'i1')).toBeUndefined()
+    expect(p.products.find((x) => x.id === 'p1')).toMatchObject({ name: 'Canapé fictif', price: 49900 })
+  })
+  it('une simple copie du catalogue disparaît avec son dernier objet', () => {
+    const empty = { ...load(), items: [], products: [] }
+    const placed = must(placeCatalogItem(empty, 'chair', { x: 4000, y: 3000 }, opts))
+    expect(placed.project.products).toHaveLength(1)
+    expect(must(deleteItem(placed.project, placed.value.itemId)).project.products).toEqual([])
+    // Une fois son prix saisi, ce n'est plus une copie : elle reste.
+    const priced = must(updateProduct(placed.project, placed.project.products[0]!.id, { price: 4500 }, '2026-12-15')).project
+    expect(must(deleteItem(priced, placed.value.itemId)).project.products).toHaveLength(1)
   })
 })
 
