@@ -95,6 +95,11 @@ Ne jamais compter sur la couleur seule.
 
 **Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
 
+## Imprimer et capturer
+
+- « Imprimer », dans la barre du haut, ouvre un aperçu en pages A4 paysage : le plan de la vue affichée (Existant ou Projet) avec les pièces, leurs surfaces et un quadrillage de 1 m, puis le budget (lignes, sous-totaux, total ou total provisoire). « Imprimer » ouvre la fenêtre d'impression du navigateur (on peut y choisir « Enregistrer en PDF ») ; « Fermer » revient au plan, sans rien changer au projet.
+- « Capture », dans la barre de la vue 3D, enregistre l'image affichée en PNG (`<nom du projet> - 3D.png`).
+
 ## États à prévoir
 
 - Projet vide : inviter à importer un plan ou à tracer un mur.

@@ -309,3 +309,36 @@ p { margin: 0; }
 .versions li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
 .home .actions a.btn { text-decoration: none; }
 .card .actions .btn { padding-inline: 12px; }
+
+/* ——— Aperçu et impression (A4 paysage) ——— */
+.print-preview { position: fixed; inset: 0; z-index: 50; background: #e9e7e2; overflow: auto; }
+.print-toolbar { position: sticky; top: 0; display: flex; align-items: center; gap: var(--s-md); padding: var(--s-md) var(--s-xl); background: var(--bg); border-bottom: 1px solid var(--border); }
+.print-toolbar span { color: var(--text-2); margin-right: auto; }
+.print-pages { display: grid; justify-content: center; gap: 24px; padding: 24px; }
+.print-page { width: 297mm; min-height: 210mm; box-sizing: border-box; padding: 10mm; background: #fff; color: #1f1f1f; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4mm; font-family: var(--font-sans); }
+.print-head h1 { font-size: 18pt; margin: 0; }
+.print-head p { font-size: 10pt; margin: 1mm 0 0; color: #444; }
+.print-plan { width: 100%; height: 150mm; display: block; }
+.print-empty { font-size: 12pt; }
+.print-foot { font-size: 9pt; color: #555; margin-top: auto; }
+.print-budget table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+.print-budget th, .print-budget td { text-align: left; padding: 1.6mm 2mm; border-bottom: 0.3mm solid #ddd; }
+.print-budget td:nth-child(n + 2), .print-budget thead th:nth-child(n + 2) { text-align: right; white-space: nowrap; }
+.print-budget tr.group th { background: #f3f1ec; font-size: 10.5pt; }
+.print-budget tr.subtotal td { font-weight: 600; }
+.print-budget tfoot td { font-weight: 700; font-size: 12pt; border-top: 0.6mm solid #1f1f1f; border-bottom: none; }
+.print-budget td:first-child[colspan], .print-budget tr.subtotal td:first-child, .print-budget tfoot td:first-child { text-align: left; }
+.print-budget .muted { color: #777; text-align: left !important; }
+
+@page { size: A4 landscape; margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  .editor > :not(.print-preview) { display: none !important; }
+  .print-preview { position: static; overflow: visible; background: #fff; }
+  .print-toolbar { display: none; }
+  .print-pages { display: block; padding: 0; }
+  .print-page { box-shadow: none; height: 210mm; break-after: page; }
+  .print-budget { height: auto; min-height: 210mm; }
+  .print-page:last-child { break-after: auto; }
+  .print-budget tr { break-inside: avoid; }
+}

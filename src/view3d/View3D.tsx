@@ -102,6 +102,17 @@ export function View3D() {
     else useEditorStore.getState().notify('Trace d’abord une pièce fermée pour pouvoir y entrer.')
   }
 
+  const capture = async () => {
+    const blob = captureScene ? await captureScene() : null
+    if (!blob) return useEditorStore.getState().notify('La capture de la vue 3D a échoué.')
+    const name = useProjectStore.getState().project?.name ?? 'projet'
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `${name.replace(/[\\/:*?"<>|]+/g, '-')} - 3D.png`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
   return (
     <div className="view3d" data-testid="view3d">
       <div className="view3d-bar">
@@ -113,6 +124,9 @@ export function View3D() {
             Vue intérieure
           </button>
         </div>
+        <button type="button" className="btn" onClick={() => void capture()} data-testid="capture-3d" title="Enregistrer l’image de la vue 3D (PNG)">
+          Capture
+        </button>
         {camera.kind === 'orbit' && (
           <label className="check">
             <input type="checkbox" checked={hideNearWalls} onChange={(e) => setHideNearWalls(e.target.checked)} />
@@ -155,8 +169,27 @@ function Scene() {
       <directionalLight position={[-8, 6, -6]} intensity={0.6} />
       <Model project={project} />
       {camera.kind === 'orbit' ? <OrbitView project={project} /> : <InsideView at={camera.at} />}
+      <CaptureBridge />
     </Canvas>
   )
+}
+
+/** Capture de la vue 3D : rendue à la demande puis lue aussitôt (le tampon n'a pas besoin d'être conservé). */
+let captureScene: (() => Promise<Blob | null>) | null = null
+
+function CaptureBridge() {
+  const { gl, scene, camera } = useThree()
+  useEffect(() => {
+    captureScene = () =>
+      new Promise((resolve) => {
+        gl.render(scene, camera)
+        gl.domElement.toBlob(resolve, 'image/png')
+      })
+    return () => {
+      captureScene = null
+    }
+  }, [gl, scene, camera])
+  return null
 }
 
 /** Rectangle englobant des nœuds, en mm. */

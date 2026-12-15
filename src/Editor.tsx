@@ -17,6 +17,7 @@ import { BudgetPanel } from './panels/BudgetPanel'
 import { DemolishDialog } from './panels/DemolishDialog'
 import { ItemProperties } from './panels/ItemProperties'
 import { Sidebar } from './panels/Sidebar'
+import { PrintSheet } from './panels/PrintSheet'
 import { flushOnExit, hasUnsavedChanges, markLoaded, retrySave, useSaveStatus } from './store/autosave'
 import { useEditorStore, type Layout, type Tool } from './store/editorStore'
 import { EXISTING_READ_ONLY, history, useProjectStore } from './store/projectStore'
@@ -137,6 +138,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
   const layout = useEditorStore((s) => s.layout)
   const view = useEditorStore((s) => s.view)
   const [panelTab, setPanelTab] = useState<'properties' | 'budget'>('properties')
+  const [printing, setPrinting] = useState(false)
   const { setTool, select, notify } = useEditorStore.getState()
   const canUndo = useStore(useProjectStore.temporal, (s) => s.pastStates.length > 0)
   const canRedo = useStore(useProjectStore.temporal, (s) => s.futureStates.length > 0)
@@ -253,6 +255,9 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
             </button>
           ))}
         </div>
+        <button className="btn" type="button" onClick={() => setPrinting(true)} data-testid="print-open" title="Plan et budget sur des pages A4">
+          Imprimer
+        </button>
         <div className="segmented" role="group" aria-label="Affichage">
           {LAYOUTS.map((l) => (
             <button key={l.id} type="button" className="btn" aria-pressed={layout === l.id} onClick={() => useEditorStore.getState().setLayout(l.id)} data-testid={`layout-${l.id}`}>
@@ -263,6 +268,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
       </header>
 
       <Sidebar project={project} />
+      {printing && <PrintSheet project={project} view={view} onClose={() => setPrinting(false)} />}
 
       <main className={`workspace layout-${layout}`}>
         {locked && (

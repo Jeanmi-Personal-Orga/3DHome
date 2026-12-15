@@ -32,7 +32,7 @@ const isTyping = (e: KeyboardEvent) => {
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
 }
 
-const toPath = (poly: Vec[]) => poly.map((v, i) => `${i ? 'L' : 'M'}${v.x} ${v.y}`).join(' ') + ' Z'
+export const toPath = (poly: Vec[]) => poly.map((v, i) => `${i ? 'L' : 'M'}${v.x} ${v.y}`).join(' ') + ' Z'
 
 function fitView(p: Project, w: number, h: number, image: { w: number; h: number } | null): View {
   const pts: Vec[] = p.nodes.map((n) => ({ x: n.x, y: n.y }))
@@ -1007,7 +1007,24 @@ function SelectedWallMarks({ project, wall, px }: { project: Project; wall: Wall
   )
 }
 
-function OpeningShape({ project, wall, opening: o, selected = false, ghost = false }: { project: Project; wall: Wall; opening: Opening; selected?: boolean; ghost?: boolean }) {
+/** `plain` : dessin seul, sans repères d'interaction (impression). */
+export function OpeningShape({
+  project,
+  wall,
+  opening: o,
+  selected = false,
+  ghost = false,
+  plain = false,
+  background = PLAN_BG,
+}: {
+  project: Project
+  wall: Wall
+  opening: Opening
+  selected?: boolean
+  ghost?: boolean
+  plain?: boolean
+  background?: string
+}) {
   const a = getNode(project, wall.a)
   const b = getNode(project, wall.b)
   const d = normalize(sub(b, a))
@@ -1054,8 +1071,13 @@ function OpeningShape({ project, wall, opening: o, selected = false, ghost = fal
     )
   }
   return (
-    <g data-opening-id={ghost ? undefined : o.id} data-testid={ghost ? 'opening-ghost' : `opening-${o.id}`} opacity={ghost ? 0.6 : 1} style={{ cursor: ghost ? undefined : 'grab' }}>
-      <path d={toPath(gap)} fill={selected ? '#e7efec' : PLAN_BG} />
+    <g
+      data-opening-id={ghost || plain ? undefined : o.id}
+      data-testid={plain ? undefined : ghost ? 'opening-ghost' : `opening-${o.id}`}
+      opacity={ghost ? 0.6 : 1}
+      style={{ cursor: ghost || plain ? undefined : 'grab' }}
+    >
+      <path d={toPath(gap)} fill={selected ? '#e7efec' : background} />
       {detail}
     </g>
   )
@@ -1071,7 +1093,7 @@ function itemOutline(item: Pick<Item, 'x' | 'y' | 'rotation'>, size: Pick<Produc
  * Meuble vu de dessus : contour, trait épais côté avant, nom s'il tient.
  * En conflit : contour orange et icône « ! » (jamais la couleur seule). Posé en hauteur : contour en pointillés.
  */
-function ItemShape({ item, product, selected, conflict, px }: { item: Item; product: Product; selected: boolean; conflict: boolean; px: (n: number) => number }) {
+export function ItemShape({ item, product, selected, conflict, px, plain = false }: { item: Item; product: Product; selected: boolean; conflict: boolean; px: (n: number) => number; plain?: boolean }) {
   const { poly, front } = itemOutline(item, product)
   const stroke = selected ? 'var(--accent)' : conflict ? '#b54708' : '#6b6259'
   const small = Math.min(product.width, product.depth)
@@ -1079,7 +1101,12 @@ function ItemShape({ item, product, selected, conflict, px }: { item: Item; prod
   const showName = product.width > fontSize * product.name.length * 0.6 && small > fontSize * 1.6
   const rug = product.category === 'rug'
   return (
-    <g data-item-id={item.id} data-testid={`item-${item.id}`} data-conflict={conflict ? 'true' : undefined} style={{ cursor: 'move' }}>
+    <g
+      data-item-id={plain ? undefined : item.id}
+      data-testid={plain ? undefined : `item-${item.id}`}
+      data-conflict={conflict && !plain ? 'true' : undefined}
+      style={{ cursor: plain ? undefined : 'move' }}
+    >
       <title>
         {product.name}
         {conflict ? ' — chevauche un mur ou un autre objet' : ''}
