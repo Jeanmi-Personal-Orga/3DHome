@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { segmentIntersection, signedArea, type Vec } from '../core/geometry'
 import { computeSolids, prismTriangles, toWorld, type Pane, type WallSolid } from '../core/mesh3d'
-import { computeRooms, type Room } from '../core/rooms'
+import { computeRooms, wallsOfView, type Room } from '../core/rooms'
 import type { Project } from '../core/schema'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
@@ -63,8 +63,33 @@ export function View3D() {
   const [supported] = useState(webglAvailable)
   const camera = useEditorStore((s) => s.camera)
   const hideNearWalls = useEditorStore((s) => s.hideNearWalls)
+  const view = useEditorStore((s) => s.view)
+  const layout = useEditorStore((s) => s.layout)
+  const hasWalls = useProjectStore((s) => !!s.project && wallsOfView(s.project, view).length > 0)
+  const hasBackground = useProjectStore((s) => !!s.project?.background)
   const { setCamera, setHideNearWalls } = useEditorStore.getState()
   if (!supported) return <Unavailable />
+  if (!hasWalls)
+    return (
+      <div className="view3d view3d-unavailable" role="status" data-testid="view3d-empty">
+        <p>
+          <strong>Rien à afficher en 3D pour l’instant : aucun mur n’est tracé.</strong>
+        </p>
+        <p>
+          La 3D se construit à partir des murs du plan 2D.{' '}
+          {hasBackground
+            ? 'L’image de ton plan sert de modèle : l’application ne lit pas les murs dans l’image. Mets-la à l’échelle, puis décalque les murs avec l’outil Mur (touche M).'
+            : 'Importe une image de ton plan pour la décalquer, ou trace directement les murs avec l’outil Mur (touche M).'}
+        </p>
+        {layout === '3d' && (
+          <p>
+            <button type="button" className="btn" onClick={() => useEditorStore.getState().setLayout('split')}>
+              Afficher le plan 2D à côté
+            </button>
+          </p>
+        )}
+      </div>
+    )
 
   const goInside = () => {
     const p = useProjectStore.getState().project!

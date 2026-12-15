@@ -51,6 +51,14 @@ Ouvre ensuite http://127.0.0.1:8080. L'application reste privée : elle n'est jo
 
 Le conteneur redémarre tout seul avec l'ordinateur tant que tu ne l'as pas arrêté. Les projets sont enregistrés dans le même dossier `data/` qu'avec `npm run dev`.
 
+**Après une mise à jour du code**, le conteneur garde l'ancienne version tant qu'il n'est pas reconstruit : relance `docker compose up -d --build`, puis recharge la page dans le navigateur (Ctrl+R). Si un onglet était resté ouvert pendant la mise à jour, l'application te propose elle-même de recharger.
+
+Pour savoir quelle version tourne : `docker compose images` donne la date de construction de l'image ; elle doit être plus récente que ta dernière mise à jour du code.
+
+## Mon plan en image n'apparaît pas en 3D
+
+C'est normal : l'application ne lit pas les murs dans une image. L'image sert de modèle à décalquer. Importe-la (panneau de droite), mets-la à l'échelle avec deux points dont tu connais la distance, puis trace les murs par-dessus avec l'outil **Mur** (touche M). La 3D, les surfaces et le budget se construisent à partir de ces murs.
+
 ## Où sont mes projets ?
 
 Dans le dossier `data/`. Pour les sauvegarder, copie ce dossier. Il n'est jamais envoyé sur Git.

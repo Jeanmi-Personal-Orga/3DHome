@@ -86,3 +86,14 @@ test('une fenêtre sur un mur en biais est percée au bon endroit', async ({ pag
   await waitForRender(page)
   await page.screenshot({ path: 'test-results/etape3-biais.png' })
 })
+
+test('sans mur tracé, la 3D explique qu’il faut tracer les murs', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Nom du projet').fill('Vide 3D')
+  await page.getByRole('button', { name: 'Nouveau projet' }).click()
+  await expect(page.getByTestId('project-name')).toHaveText('Vide 3D')
+  await page.getByTestId('layout-3d').click()
+  await expect(page.getByTestId('view3d-empty')).toContainText('aucun mur n’est tracé')
+  await page.getByRole('button', { name: 'Afficher le plan 2D à côté' }).click()
+  await expect(page.getByTestId('plan')).toBeVisible()
+})

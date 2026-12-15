@@ -100,7 +100,17 @@ export function createApp(dataDir: string, options: { staticDir?: string } = {})
   // Interface compilée : fichiers de `dist/`, et index.html pour tout le reste (navigation par #).
   if (options.staticDir) {
     const root = relative(process.cwd(), options.staticDir) || '.'
+    // Les fichiers de assets/ ont une empreinte dans leur nom : ils ne changent jamais, le navigateur peut les garder.
+    // index.html, lui, est toujours redemandé : après une mise à jour, il désigne les nouveaux fichiers.
+    app.use('*', async (c, next) => {
+      await next()
+      if (c.req.path.startsWith('/assets/') && c.res.status === 200) c.header('cache-control', 'public, max-age=31536000, immutable')
+      else if (c.res.headers.get('content-type')?.startsWith('text/html')) c.header('cache-control', 'no-cache')
+    })
     app.use('*', serveStatic({ root }))
+    // Un fichier de l'interface introuvable (ancienne version encore ouverte dans un onglet) : 404, jamais index.html
+    // à la place d'un script, ce qui ferait échouer son chargement sans message clair.
+    app.get('/assets/*', (c) => c.text('Fichier introuvable. Recharge la page : l’application a peut-être été mise à jour.', 404))
     app.get('*', serveStatic({ root, path: 'index.html' }))
   }
 

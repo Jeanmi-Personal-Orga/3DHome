@@ -152,7 +152,14 @@ describe('interface compilée', () => {
     await writeFile(join(web, 'assets', 'app.js'), 'console.log(1)')
     const withWeb = createApp(dir, { staticDir: web })
     expect(await (await withWeb.request('/', { headers: local })).text()).toContain('Mon Plan 3D')
-    expect(await (await withWeb.request('/assets/app.js', { headers: local })).text()).toBe('console.log(1)')
+    const asset = await withWeb.request('/assets/app.js', { headers: local })
+    expect(await asset.text()).toBe('console.log(1)')
+    expect(asset.headers.get('cache-control')).toContain('immutable')
+    expect((await withWeb.request('/', { headers: local })).headers.get('cache-control')).toBe('no-cache')
+    // Fichier d'une ancienne version : 404, pas index.html à la place d'un script.
+    const gone = await withWeb.request('/assets/View3D-ancien.js', { headers: local })
+    expect(gone.status).toBe(404)
+    expect(gone.headers.get('content-type')).not.toContain('text/html')
     // L'API reste prioritaire.
     expect((await withWeb.request('/api/projects', { headers: local })).status).toBe(200)
     // Un site extérieur reste refusé.

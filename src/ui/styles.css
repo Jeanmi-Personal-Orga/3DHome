@@ -120,6 +120,11 @@ p { margin: 0; }
   background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--s-lg);
   max-width: 400px; text-align: center; color: var(--text-2); pointer-events: none;
 }
+/* Image en fond, aucun mur : l'explication se met en bas pour ne pas cacher le plan à décalquer. */
+.plan .overlay-hint.at-bottom {
+  top: auto; bottom: var(--s-md); transform: translateX(-50%); width: calc(100% - 2 * var(--s-md)); max-width: 720px;
+  padding: var(--s-sm) var(--s-md); font-size: 14px; text-align: left; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
 .plan .toast {
   position: absolute; left: 50%; bottom: var(--s-md); transform: translateX(-50%);
   background: var(--ink); color: #fff; border-radius: var(--radius); padding: var(--s-sm) var(--s-md); font-size: 14px;

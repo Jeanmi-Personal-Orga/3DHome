@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
 import { computeBudget, hasWallChanges } from './core/costs'
@@ -35,6 +35,30 @@ const VIEWS: { id: ViewKind; label: string; title: string }[] = [
 ]
 // La 3D n'est chargée qu'à sa première ouverture : le plan 2D démarre plus vite.
 const View3D = lazy(() => import('./view3d/View3D').then((m) => ({ default: m.View3D })))
+
+/** Si la 3D ne se charge pas (application mise à jour pendant que l'onglet était ouvert…), la 2D reste utilisable. */
+class View3DLoadGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="view3d view3d-unavailable" role="alert" data-testid="view3d-load-error">
+        <p>
+          <strong>La vue 3D n’a pas pu se charger.</strong>
+        </p>
+        <p>L’application a sans doute été mise à jour pendant que cette page était ouverte. Recharge la page : ton travail est enregistré.</p>
+        <p>
+          <button type="button" className="btn" onClick={() => window.location.reload()}>
+            Recharger la page
+          </button>
+        </p>
+      </div>
+    )
+  }
+}
 
 const LAYOUTS: { id: Layout; label: string }[] = [
   { id: '2d', label: '2D' },
@@ -291,9 +315,11 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         )}
         {layout !== '3d' && <PlanView />}
         {layout !== '2d' && (
-          <Suspense fallback={<div className="view3d view3d-unavailable">Chargement de la vue 3D…</div>}>
-            <View3D />
-          </Suspense>
+          <View3DLoadGuard>
+            <Suspense fallback={<div className="view3d view3d-unavailable">Chargement de la vue 3D…</div>}>
+              <View3D />
+            </Suspense>
+          </View3DLoadGuard>
         )}
       </main>
 

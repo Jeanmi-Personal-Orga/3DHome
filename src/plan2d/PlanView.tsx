@@ -675,6 +675,15 @@ export function PlanView() {
           </p>
         </div>
       )}
+      {project.walls.length === 0 && !draftFrom && bg && tool !== 'calibrate' && !message && (
+        <div className="overlay-hint at-bottom" data-testid="trace-hint">
+          <p>
+            <strong>Ton plan est en fond : il reste à tracer les murs par-dessus.</strong> L’application ne lit pas les murs dans l’image. Mets d’abord
+            l’image à l’échelle (panneau de droite), puis choisis l’outil <strong>Mur</strong> (touche M) et décalque les murs. La 3D et les surfaces se
+            construisent à partir de ces murs.
+          </p>
+        </div>
+      )}
 
       {tool === 'wall' && draftFrom && !typed && (
         <p className="sr-only" aria-live="polite">
