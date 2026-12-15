@@ -18,7 +18,8 @@ import { useImageSize } from './useImageSize'
 import { useImageWalls } from './imageWalls'
 import { snapToImage, toPlan } from '../core/detect'
 import { autoTracing } from '../panels/WallTracing'
-import { usePreference } from '../ui/usePreference'
+import { useChoicePreference, usePreference } from '../ui/usePreference'
+import { DEFAULT_GRID_STEP, GRID_LABELS, GRID_STEPS, gridLines } from './grid'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
 const SNAP_PX = 10
@@ -86,6 +87,7 @@ export function PlanView() {
   const dragRef = useRef<Drag | null>(null)
   // Quadrillage de 1 m : préférence d'affichage, hors projet et hors historique.
   const [grid, setGrid] = usePreference('plan:grid', true)
+  const [gridStep, setGridStep] = useChoicePreference('plan:grid-step', GRID_STEPS, DEFAULT_GRID_STEP)
 
   const bg = project.background
   const imageUrl = bg ? `/api/images/${bg.imageId}` : null
@@ -538,7 +540,7 @@ export function PlanView() {
         onContextMenu={(e) => e.preventDefault()}
       >
         <g transform={`translate(${v.ox} ${v.oy}) scale(${v.scale})`}>
-          {grid && <GridLines visible={visible} scale={v.scale} />}
+          {grid && <GridLines visible={visible} scale={v.scale} step={Number(gridStep)} />}
 
           {/* Plan importé en fond */}
           {bg && imageUrl && imageSize && (
@@ -801,7 +803,7 @@ export function PlanView() {
           type="button"
           aria-pressed={grid}
           aria-label={grid ? 'Masquer le quadrillage' : 'Afficher le quadrillage'}
-          title={grid ? 'Masquer le quadrillage (carreaux de 1 m)' : 'Afficher le quadrillage (carreaux de 1 m)'}
+          title={grid ? `Masquer le quadrillage (carreaux de ${GRID_LABELS[gridStep]})` : `Afficher le quadrillage (carreaux de ${GRID_LABELS[gridStep]})`}
           onClick={() => setGrid(!grid)}
           data-testid="grid-toggle"
         >
@@ -811,6 +813,21 @@ export function PlanView() {
             {!grid && <path d="M3 17L17 3" strokeWidth="2" />}
           </svg>
         </button>
+        <select
+          className="grid-step"
+          value={gridStep}
+          disabled={!grid}
+          onChange={(e) => setGridStep(e.target.value as typeof gridStep)}
+          aria-label="Taille des carreaux du quadrillage"
+          title="Taille des carreaux"
+          data-testid="grid-step"
+        >
+          {GRID_STEPS.map((s) => (
+            <option key={s} value={s}>
+              {GRID_LABELS[s]}
+            </option>
+          ))}
+        </select>
       </div>
 
       {project.walls.length === 0 && !draftFrom && !bg && (
@@ -1072,12 +1089,18 @@ function ItemShape({ item, product, selected, conflict, px }: { item: Item; prod
  * (Un motif SVG ne garde pas l'épaisseur à l'écran : ses lignes devenaient invisibles.)
  * Très dézoomé, seules les lignes tous les 10 m restent, pour ne pas griser le plan.
  */
-function GridLines({ visible, scale }: { visible: { x: number; y: number; w: number; h: number }; scale: number }) {
-  const step = 1000 * scale >= 8 ? 1000 : 10000
-  const xs: number[] = []
-  const ys: number[] = []
-  for (let x = Math.ceil(visible.x / step) * step; x <= visible.x + visible.w; x += step) xs.push(x)
-  for (let y = Math.ceil(visible.y / step) * step; y <= visible.y + visible.h; y += step) ys.push(y)
-  const d = [...xs.map((x) => `M${x} ${visible.y}V${visible.y + visible.h}`), ...ys.map((y) => `M${visible.x} ${y}H${visible.x + visible.w}`)].join('')
-  return <path d={d} stroke="#dfe2e6" strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" pointerEvents="none" data-testid="plan-grid" data-step={step} />
+function GridLines({ visible, scale, step: chosen }: { visible: { x: number; y: number; w: number; h: number }; scale: number; step: number }) {
+  const { minor, major } = gridLines(chosen, scale)
+  const lines = (step: number) => {
+    const d: string[] = []
+    for (let x = Math.ceil(visible.x / step) * step; x <= visible.x + visible.w; x += step) d.push(`M${x} ${visible.y}V${visible.y + visible.h}`)
+    for (let y = Math.ceil(visible.y / step) * step; y <= visible.y + visible.h; y += step) d.push(`M${visible.x} ${y}H${visible.x + visible.w}`)
+    return d.join('')
+  }
+  return (
+    <g pointerEvents="none">
+      <path d={lines(minor)} stroke={major ? '#eceef1' : '#dfe2e6'} strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" data-testid="plan-grid" data-step={minor} />
+      {major && <path d={lines(major)} stroke="#d3d7dc" strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" data-testid="plan-grid-major" data-step={major} />}
+    </g>
+  )
 }

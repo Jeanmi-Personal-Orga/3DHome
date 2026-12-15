@@ -53,7 +53,7 @@ Pendant le tracé d'un mur, taper un nombre fixe sa longueur ; Entrée valide. M
 - seuls les murs horizontaux et verticaux de l'image sont lus ; un mur en biais se trace à la main ;
 - une image illisible affiche un message et repasse en mode Manuel. L'analyse se fait dans le navigateur, sans sortie réseau.
 
-Sur le plan, en haut à droite : zoomer, dézoomer, recentrer, et un bouton qui affiche ou masque le quadrillage (carreaux de 1 m, une ligne tous les 10 m quand on dézoome beaucoup). Ce choix est une préférence d'affichage gardée par le navigateur : il ne modifie pas le projet et n'entre pas dans l'historique.
+Sur le plan, en haut à droite : zoomer, dézoomer, recentrer, un bouton qui affiche ou masque le quadrillage, et une liste pour la taille des carreaux : 10 cm, 25 cm, 50 cm, 1 m (par défaut) ou 2 m. Avec des carreaux de moins d'un mètre, une ligne plus marquée tous les mètres. Quand on dézoome au point que les lignes seraient serrées à moins de 8 pixels, les carreaux s'agrandissent par 10 pour rester lisibles (1 m devient 10 m), puis reviennent à la taille choisie en rezoomant. Ces choix sont des préférences d'affichage gardées par le navigateur : ils ne modifient pas le projet et n'entrent pas dans l'historique.
 
 ## Représentation sur le plan
 
