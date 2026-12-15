@@ -80,7 +80,7 @@ export function View3D() {
         <p>
           La 3D se construit à partir des murs du plan 2D.{' '}
           {hasBackground
-            ? 'L’image de ton plan sert de modèle : l’application ne lit pas les murs dans l’image. Mets-la à l’échelle, puis décalque les murs avec l’outil Mur (touche M).'
+            ? 'L’image de ton plan sert de modèle. Mets-la à l’échelle, puis trace les murs avec l’outil Mur (touche M) : en mode Automatique, ils peuvent être détectés sur l’image.'
             : 'Importe une image de ton plan pour la décalquer, ou trace directement les murs avec l’outil Mur (touche M).'}
         </p>
         {layout === '3d' && (

@@ -71,14 +71,14 @@ Objets de départ :
 
 Choix du mode de tracé Manuel ou Automatique, accrochage aux traits de l'image de fond, détection des murs proposés à la validation. Tout se fait en local.
 
-- [ ] Le mode Manuel se comporte exactement comme avant
-- [ ] Le mode Automatique est indisponible, avec une explication, tant que l'image de fond n'est pas mise à l'échelle
-- [ ] En semi-automatique, suivre un mur de l'image d'exemple donne un mur aligné et une épaisseur proposée à ± 1 cm
-- [ ] « Détecter les murs » propose les murs extérieurs et les cloisons principales du plan d'exemple, avec des nœuds communs aux angles
-- [ ] Rien n'est ajouté sans validation, et un seul `Ctrl+Z` annule l'acceptation
-- [ ] Les écarts avec les surfaces connues du plan d'exemple sont affichés et expliqués
-- [ ] Une image illisible renvoie vers le tracé manuel avec un message clair
-- [ ] Aucune sortie réseau pendant l'analyse
+- [x] Le mode Manuel se comporte exactement comme avant
+- [x] Le mode Automatique est indisponible, avec une explication, tant que l'image de fond n'est pas mise à l'échelle
+- [x] En semi-automatique, suivre un mur de l'image d'exemple donne un mur aligné et une épaisseur proposée à ± 1 cm
+- [x] « Détecter les murs » propose les murs extérieurs et les cloisons principales du plan d'exemple, avec des nœuds communs aux angles
+- [x] Rien n'est ajouté sans validation, et un seul `Ctrl+Z` annule l'acceptation
+- [x] Les écarts avec les surfaces connues du plan d'exemple sont affichés et expliqués
+- [x] Une image illisible renvoie vers le tracé manuel avec un message clair
+- [x] Aucune sortie réseau pendant l'analyse
 
 ## Étape 7 : Produits réels
 

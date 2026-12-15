@@ -1,6 +1,7 @@
 /** État de l'interface : outil, sélection, tracé en cours. Jamais enregistré, jamais dans l'historique. */
 import { create } from 'zustand'
 import type { Vec } from '../core/geometry'
+import type { Band } from '../core/detect'
 import type { ViewKind } from '../core/rooms'
 
 export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate' | 'place'
@@ -43,11 +44,20 @@ type EditorState = {
   measure: Vec[]
   /** Mise à l'échelle : 0, 1 ou 2 points cliqués sur l'image. */
   calibration: Vec[]
+  /** Tracé des murs : à la main, ou en s'appuyant sur l'image de fond (étape 6). */
+  wallMode: 'manual' | 'auto'
+  /** Murs lus sur l'image, en pixels de l'image, en attente d'acceptation. `null` : aucune détection en cours. */
+  proposals: Band[] | null
+  /** Mur proposé sélectionné (indice dans `proposals`). */
+  selectedProposal: number | null
   /** Objet ou ensemble en attente de pose (outil Poser). */
   placing: Placing | null
   message: { text: string; id: number } | null
   setTool: (t: Tool) => void
   setLayout: (l: Layout) => void
+  setWallMode: (m: 'manual' | 'auto') => void
+  setProposals: (bands: Band[] | null) => void
+  selectProposal: (i: number | null) => void
   /** Choisir un objet du catalogue : outil Poser, vue Projet (les meubles n'existent que dans le projet). */
   startPlacing: (p: Placing) => void
   setView: (v: ViewKind) => void
@@ -80,13 +90,19 @@ export const useEditorStore = create<EditorState>((set) => ({
   newWallThickness: 200,
   measure: [],
   calibration: [],
+  wallMode: 'manual',
+  proposals: null,
+  selectedProposal: null,
   placing: null,
   message: null,
   setTool: (tool) =>
     set({ tool, draftFrom: null, typed: '', measure: [], calibration: [], ...(tool === 'place' ? {} : { placing: null }), ...(tool === 'calibrate' ? { selection: null } : {}) }),
   startPlacing: (placing) =>
     set((s) => ({ tool: 'place', placing, draftFrom: null, typed: '', measure: [], calibration: [], selection: null, ...(s.view === 'project' ? {} : { view: 'project' as const }) })),
-  select: (selection) => set({ selection }),
+  select: (selection) => set({ selection, ...(selection ? { selectedProposal: null } : {}) }),
+  setWallMode: (wallMode) => set({ wallMode }),
+  setProposals: (proposals) => set({ proposals: proposals && proposals.length ? proposals : null, selectedProposal: null }),
+  selectProposal: (selectedProposal) => set({ selectedProposal, ...(selectedProposal !== null ? { selection: null } : {}) }),
   setLayout: (layout) => set({ layout }),
   // Changer d'état efface la sélection : un mur cassé ou ajouté n'existe pas dans l'autre vue.
   setView: (view) => set({ view, selection: null, draftFrom: null, typed: '' }),
@@ -100,5 +116,5 @@ export const useEditorStore = create<EditorState>((set) => ({
   setCalibration: (calibration) => set({ calibration }),
   notify: (text) => set({ message: { text, id: ++messageId } }),
   clearMessage: () => set({ message: null }),
-  reset: () => set({ tool: 'select', view: 'existing', confirmDemolish: null, layout: '2d', camera: { kind: 'orbit' }, selection: null, draftFrom: null, typed: '', measure: [], calibration: [], placing: null, message: null }),
+  reset: () => set({ tool: 'select', view: 'existing', confirmDemolish: null, layout: '2d', camera: { kind: 'orbit' }, selection: null, draftFrom: null, typed: '', measure: [], calibration: [], placing: null, proposals: null, selectedProposal: null, message: null }),
 }))

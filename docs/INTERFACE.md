@@ -46,6 +46,13 @@ Aussi : `Ctrl+Z`, `Ctrl+Maj+Z`, `Ctrl+D` dupliquer, `R` tourner de 90°, `Suppr`
 
 Pendant le tracé d'un mur, taper un nombre fixe sa longueur ; Entrée valide. Maintenir Alt désactive l'accrochage.
 
+**Tracé Manuel ou Automatique (outil Mur).** Le mode Automatique demande une image de fond mise à l'échelle ; sinon il est grisé et le panneau dit pourquoi. Une étiquette sur le plan rappelle le mode actif. En Automatique :
+
+- le point s'accroche à l'axe des murs de l'image (repère en losange), à leurs extrémités et à leurs raccords, et l'épaisseur du trait devient celle des nouveaux murs (modifiable) ; les nœuds et murs déjà tracés restent prioritaires ;
+- « Détecter les murs » affiche des propositions en pointillés violets. Un clic en sélectionne une (Accepter ce mur, Rejeter) ; « Tout accepter » les ajoute en une seule opération, annulable par un seul `Ctrl+Z` ; « Tout rejeter » les efface. Rien n'est ajouté sans validation ;
+- seuls les murs horizontaux et verticaux de l'image sont lus ; un mur en biais se trace à la main ;
+- une image illisible affiche un message et repasse en mode Manuel. L'analyse se fait dans le navigateur, sans sortie réseau.
+
 Sur le plan, en haut à droite : zoomer, dézoomer, recentrer, et un bouton qui affiche ou masque le quadrillage (carreaux de 1 m, une ligne tous les 10 m quand on dézoome beaucoup). Ce choix est une préférence d'affichage gardée par le navigateur : il ne modifie pas le projet et n'entre pas dans l'historique.
 
 ## Représentation sur le plan

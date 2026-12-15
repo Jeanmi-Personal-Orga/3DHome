@@ -8,6 +8,12 @@ export type Background = NonNullable<Project['background']>
 export const DEFAULT_MM_PER_PIXEL = 10
 
 /**
+ * L'image a-t-elle été mise à l'échelle ? Le projet ne garde que le rapport mm par pixel : tant qu'il vaut
+ * l'échelle de départ, l'image n'a pas été mise à l'échelle (une vraie mise à l'échelle ne tombe pas pile sur 10).
+ */
+export const isCalibrated = (bg: Background | null): boolean => !!bg && bg.mmPerPixel !== DEFAULT_MM_PER_PIXEL
+
+/**
  * Mise à l'échelle : deux points cliqués sur l'image (en mm, à l'échelle actuelle) et leur distance réelle.
  * Le premier point reste en place ; l'image grandit ou rétrécit autour de lui.
  */

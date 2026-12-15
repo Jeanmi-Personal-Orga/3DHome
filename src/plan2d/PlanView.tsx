@@ -14,6 +14,9 @@ import { history, useProjectStore } from '../store/projectStore'
 import { useEditorStore } from '../store/editorStore'
 import { requestDemolish } from '../panels/demolish'
 import { useImageSize } from './useImageSize'
+import { useImageWalls } from './imageWalls'
+import { snapToImage, toPlan } from '../core/detect'
+import { autoTracing } from '../panels/WallTracing'
 import { usePreference } from '../ui/usePreference'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
@@ -64,6 +67,9 @@ export function PlanView() {
   const calibration = useEditorStore((s) => s.calibration)
   const message = useEditorStore((s) => s.message)
   const placing = useEditorStore((s) => s.placing)
+  const wallMode = useEditorStore((s) => s.wallMode)
+  const proposals = useEditorStore((s) => s.proposals)
+  const selectedProposal = useEditorStore((s) => s.selectedProposal)
   const { select, setDraft, setTyped, notify, clearMessage, setMeasure, setCalibration } = useEditorStore.getState()
 
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -83,6 +89,12 @@ export function PlanView() {
   const bg = project.background
   const imageUrl = bg ? `/api/images/${bg.imageId}` : null
   const imageSize = useImageSize(imageUrl)
+
+  // Tracé automatique : murs lus sur l'image, en mm sur le plan (l'image peut avoir bougé depuis la lecture).
+  const autoMode = tool === 'wall' && wallMode === 'auto' && autoTracing(project).ok
+  const detection = useImageWalls(autoMode && bg ? bg.imageId : null)
+  const imagePlanWalls = useMemo(() => (bg && detection?.ok ? toPlan(detection.bands, bg) : []), [bg, detection])
+  const proposedWalls = useMemo(() => (bg && proposals ? toPlan(proposals, bg) : []), [bg, proposals])
 
   // Taille de la zone, puis cadrage initial sur le plan (après chargement de l'image de fond).
   useEffect(() => {
@@ -163,10 +175,23 @@ export function PlanView() {
 
   // Point visé par les outils Mur et Mesurer, avec accrochage.
   const snapFrom = tool === 'wall' ? draftFrom : tool === 'measure' && measure.length === 1 ? measure[0]! : null
+  /**
+   * Accrochage du tracé : nœuds et murs déjà tracés d'abord ; en mode Automatique, ensuite l'axe des murs de l'image,
+   * avec l'épaisseur du trait.
+   */
+  const snapAt = useCallback(
+    (pt: Vec, from: Vec | undefined, noSnap: boolean): { point: Vec; kind: string; thickness?: number } => {
+      const s = snapPoint(project, pt, { from, tolerance, disabled: noSnap })
+      if (!autoMode || noSnap || s.kind === 'node' || s.kind === 'wall') return s
+      const img = snapToImage(imagePlanWalls, pt, tolerance)
+      return img ? { point: img.point, kind: 'image', thickness: img.thickness } : s
+    },
+    [project, tolerance, autoMode, imagePlanWalls],
+  )
   const snap = useMemo(() => {
     if ((tool !== 'wall' && tool !== 'measure') || !cursor) return null
-    return snapPoint(project, cursor, { from: snapFrom ?? undefined, tolerance, disabled: alt })
-  }, [tool, cursor, project, snapFrom, tolerance, alt])
+    return snapAt(cursor, snapFrom ?? undefined, alt)
+  }, [tool, cursor, snapFrom, alt, snapAt])
   const typedLength = typed ? parseLength(typed, project.settings.displayUnit) : null
   const target: Vec | null =
     tool === 'wall' && draftFrom && cursor && typedLength ? pointAtDistance(draftFrom, cursor, typedLength, !alt) : (snap?.point ?? null)
@@ -231,6 +256,7 @@ export function PlanView() {
         else if (st.draftFrom) setDraft(null)
         else if (st.measure.length) setMeasure([])
         else if (st.calibration.length) setCalibration([])
+        else if (st.selectedProposal !== null) st.selectProposal(null)
         else select(null)
       }
     }
@@ -287,6 +313,11 @@ export function PlanView() {
     if (e.button !== 0) return
     const capture = () => svgRef.current!.setPointerCapture(e.pointerId)
 
+    const proposal = attr(e, 'data-proposal')
+    if (proposal !== null && tool !== 'wall') {
+      useEditorStore.getState().selectProposal(Number(proposal))
+      return
+    }
     switch (tool) {
       case 'place': {
         if (!placing) return
@@ -304,11 +335,11 @@ export function PlanView() {
       }
       case 'wall': {
         // Le point vient du clic lui-même, pas de la dernière position affichée (qui peut avoir un temps de retard).
-        const p =
-          draftFrom && typedLength
-            ? pointAtDistance(draftFrom, pt, typedLength, !e.altKey)
-            : snapPoint(project, pt, { from: draftFrom ?? undefined, tolerance, disabled: e.altKey }).point
-        commitPoint(p)
+        if (draftFrom && typedLength) return commitPoint(pointAtDistance(draftFrom, pt, typedLength, !e.altKey))
+        const s = snapAt(pt, draftFrom ?? undefined, e.altKey)
+        // Mur suivi sur l'image : son épaisseur devient celle du mur tracé (modifiable dans le panneau).
+        if (s.thickness) useEditorStore.getState().setNewWallThickness(s.thickness)
+        commitPoint(s.point)
         return
       }
       case 'measure': {
@@ -601,6 +632,28 @@ export function PlanView() {
             ))}
           </g>
 
+          {/* Murs lus sur l'image, en attente d'acceptation : pointillés, jamais confondus avec des murs tracés */}
+          <g pointerEvents={tool === 'wall' ? 'none' : 'auto'}>
+            {proposedWalls.map((w, i) => {
+              const sel = selectedProposal === i
+              return (
+                <g key={i} data-proposal={i} data-testid="proposal" style={{ cursor: 'pointer' }}>
+                  <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke={sel ? 'var(--accent)' : '#7c3aed'} strokeOpacity={sel ? 0.45 : 0.22} strokeWidth={w.thickness} />
+                  <line
+                    x1={w.a.x}
+                    y1={w.a.y}
+                    x2={w.b.x}
+                    y2={w.b.y}
+                    stroke={sel ? 'var(--accent)' : '#7c3aed'}
+                    strokeWidth={sel ? 3 : 2}
+                    strokeDasharray="8 5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </g>
+              )
+            })}
+          </g>
+
           {/* Repères « N » (mur nouveau) et « D » (mur démoli) : jamais la couleur seule */}
           <g pointerEvents="none">
             {[...visibleWalls.filter((w) => w.status === 'new'), ...demolished.map((d) => d.wall)].map((w) => {
@@ -717,6 +770,12 @@ export function PlanView() {
         </g>
       </svg>
 
+      {tool === 'wall' && (
+        <div className={`tracing-badge${autoMode ? ' auto' : ''}`} data-testid="tracing-badge">
+          {autoMode ? 'Tracé automatique : accroché aux murs de l’image' : 'Tracé manuel'}
+        </div>
+      )}
+
       {typedScreen && (
         <div className="typed" style={typedScreen} data-testid="typed-length">
           {typed} {unit}
@@ -761,9 +820,9 @@ export function PlanView() {
       {project.walls.length === 0 && !draftFrom && bg && tool !== 'calibrate' && !message && (
         <div className="overlay-hint at-bottom" data-testid="trace-hint">
           <p>
-            <strong>Ton plan est en fond : il reste à tracer les murs par-dessus.</strong> L’application ne lit pas les murs dans l’image. Mets d’abord
-            l’image à l’échelle (panneau de droite), puis choisis l’outil <strong>Mur</strong> (touche M) et décalque les murs. La 3D et les surfaces se
-            construisent à partir de ces murs.
+            <strong>Ton plan est en fond : il reste à tracer les murs par-dessus.</strong> Mets d’abord l’image à l’échelle (panneau de droite), puis
+            choisis l’outil <strong>Mur</strong> (touche M). En mode Automatique, les murs de l’image peuvent être détectés pour toi, ou suivis point par
+            point. La 3D et les surfaces se construisent à partir de ces murs.
           </p>
         </div>
       )}
@@ -784,6 +843,18 @@ export function PlanView() {
 }
 
 function SnapMark({ kind, at, px }: { kind: string | undefined; at: Vec; px: (n: number) => number }) {
+  if (kind === 'image')
+    return (
+      <path
+        d={`M${at.x} ${at.y - px(7)} L${at.x + px(7)} ${at.y} L${at.x} ${at.y + px(7)} L${at.x - px(7)} ${at.y} Z`}
+        fill="none"
+        stroke="#7c3aed"
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="none"
+        data-testid="snap-image"
+      />
+    )
   if (kind === 'node')
     return <circle cx={at.x} cy={at.y} r={px(7)} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
   if (kind === 'wall')

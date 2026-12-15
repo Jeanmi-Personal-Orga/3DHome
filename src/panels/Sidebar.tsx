@@ -4,10 +4,10 @@
  */
 import { useState, type ReactNode } from 'react'
 import { CATALOG, ROOM_LABELS, SETS, type CatalogRoom } from '../core/catalog'
-import { lengthToInput, parseLength } from '../core/format'
 import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
 import { usePreference } from '../ui/usePreference'
+import { WallTracing } from './WallTracing'
 
 export const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V' },
@@ -77,8 +77,7 @@ const cm = (mm: number) => Math.round(mm / 10)
 export function Sidebar({ project }: { project: Project }) {
   const tool = useEditorStore((s) => s.tool)
   const placing = useEditorStore((s) => s.placing)
-  const thickness = useEditorStore((s) => s.newWallThickness)
-  const { setTool, notify, setNewWallThickness, startPlacing } = useEditorStore.getState()
+  const { setTool, startPlacing } = useEditorStore.getState()
   const [query, setQuery] = useState('')
   const q = fold(query.trim())
   const match = (name: string) => !q || fold(name).includes(q)
@@ -107,25 +106,7 @@ export function Sidebar({ project }: { project: Project }) {
             </button>
           ))}
         </div>
-        {tool === 'wall' && (
-          <div className="field" style={{ marginTop: 16 }}>
-            <label htmlFor="new-wall-thickness">Épaisseur des nouveaux murs (cm)</label>
-            <input
-              id="new-wall-thickness"
-              inputMode="decimal"
-              defaultValue={lengthToInput(thickness, 'cm')}
-              onBlur={(e) => {
-                const v = parseLength(e.target.value, 'cm')
-                if (v) setNewWallThickness(v)
-                else {
-                  e.target.value = lengthToInput(thickness, 'cm')
-                  notify('Épaisseur invalide.')
-                }
-              }}
-            />
-            <span className="help">Clique pour poser les points. Tape une longueur puis Entrée. Le tracé s’arrête quand tu rejoins un mur ; sinon Échap ou double-clic. Alt : sans accrochage.</span>
-          </div>
-        )}
+        {tool === 'wall' ? <WallTracing project={project} /> : <WallTracing project={project} proposalsOnly />}
       </Section>
 
       <Section id="catalog" title="Catalogue" level="main" initial>
