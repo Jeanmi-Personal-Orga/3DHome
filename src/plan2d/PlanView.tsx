@@ -7,7 +7,9 @@ import { OPENING_DEFAULTS, addOpening, moveOpening, offsetAlongWall, sideOfWall 
 import { computeRooms, freeEnds, wallsOfView } from '../core/rooms'
 import { pointAtDistance, snapPoint } from '../core/snap'
 import { addWall, getNode, moveNode, openingRange, splitWall } from '../core/walls'
-import type { Opening, Project, Wall } from '../core/schema'
+import type { Item, Opening, Product, Project, Wall } from '../core/schema'
+import { catalogEntry } from '../core/catalog'
+import { footprint, itemConflicts, moveItem, placeCatalogItem, placeProduct, placeSet, productOf, snapItem } from '../core/furniture'
 import { history, useProjectStore } from '../store/projectStore'
 import { useEditorStore } from '../store/editorStore'
 import { requestDemolish } from '../panels/demolish'
@@ -47,6 +49,7 @@ type Drag =
   | { kind: 'node'; nodeId: string; end: () => void }
   | { kind: 'opening'; id: string; grab: number; end: () => void }
   | { kind: 'background'; from: Vec; start: Vec; end: () => void }
+  | { kind: 'item'; id: string; grab: Vec; end: () => void }
 
 export function PlanView() {
   const project = useProjectStore((s) => s.project)!
@@ -59,6 +62,7 @@ export function PlanView() {
   const measure = useEditorStore((s) => s.measure)
   const calibration = useEditorStore((s) => s.calibration)
   const message = useEditorStore((s) => s.message)
+  const placing = useEditorStore((s) => s.placing)
   const { select, setDraft, setTyped, notify, clearMessage, setMeasure, setCalibration } = useEditorStore.getState()
 
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -117,6 +121,8 @@ export function PlanView() {
 
   const v = view ?? { scale: 0.08, ox: 0, oy: 0 }
   const tolerance = SNAP_PX / v.scale
+  /** Un meuble s'accroche à un mur dès qu'il en est à moins de 30 px à l'écran (et au moins 15 cm). */
+  const placeTolerance = Math.max(150, 30 / v.scale)
 
   const toMm = useCallback(
     (clientX: number, clientY: number): Vec => {
@@ -143,6 +149,9 @@ export function PlanView() {
     })
   }, [project, viewKind])
   const rooms = useMemo(() => computeRooms(project, viewKind), [project, viewKind])
+  // Meubles : seulement dans la vue Projet (docs/INTERFACE.md).
+  const items = viewKind === 'project' ? project.items : []
+  const conflicts = useMemo(() => (viewKind === 'project' ? itemConflicts(project) : new Set<string>()), [project, viewKind])
   // Extrémité libre signalée, sauf si elle vient d'un mur cassé exprès (vue Projet).
   const looseEnd = useMemo(() => {
     const broken = new Set(viewKind === 'project' ? project.walls.filter((w) => w.status === 'demolished').flatMap((w) => [w.a, w.b]) : [])
@@ -214,7 +223,8 @@ export function PlanView() {
         }
       }
       if (e.key === 'Escape') {
-        if (st.typed) setTyped('')
+        if (st.tool === 'place') st.setTool('select')
+        else if (st.typed) setTyped('')
         else if (st.draftFrom) setDraft(null)
         else if (st.measure.length) setMeasure([])
         else if (st.calibration.length) setCalibration([])
@@ -275,6 +285,20 @@ export function PlanView() {
     const capture = () => svgRef.current!.setPointerCapture(e.pointerId)
 
     switch (tool) {
+      case 'place': {
+        if (!placing) return
+        const opts = { tolerance: placeTolerance, disabled: e.altKey }
+        const r =
+          placing.kind === 'set'
+            ? apply((p) => placeSet(p, placing.key, pt, opts))
+            : apply((p) => (placing.kind === 'catalog' ? placeCatalogItem(p, placing.category, pt, opts) : placeProduct(p, placing.productId, pt, opts)))
+        if (!r.ok) return notify(r.reason)
+        const ids = 'itemIds' in r.value ? r.value.itemIds : [r.value.itemId]
+        useEditorStore.getState().setTool('select')
+        select(ids.length === 1 ? { kind: 'item', id: ids[0]! } : null)
+        if (ids.length > 1) notify(`${ids.length} objets posés. Chacun se déplace ensuite séparément.`)
+        return
+      }
       case 'wall': {
         // Le point vient du clic lui-même, pas de la dernière position affichée (qui peut avoir un temps de retard).
         const p =
@@ -332,6 +356,14 @@ export function PlanView() {
           capture()
           return
         }
+        const itemId = attr(e, 'data-item-id')
+        if (itemId) {
+          const it = project.items.find((x) => x.id === itemId)!
+          select({ kind: 'item', id: itemId })
+          dragRef.current = { kind: 'item', id: itemId, grab: sub(pt, it), end: history.beginGesture().end }
+          capture()
+          return
+        }
         const wallId = attr(e, 'data-wall-id')
         if (wallId) return select({ kind: 'wall', id: wallId })
         const roomKey = attr(e, 'data-room-key')
@@ -361,6 +393,8 @@ export function PlanView() {
     if (d.kind === 'node') {
       const s = snapPoint(project, pt, { tolerance, disabled: e.altKey, ignoreNodeId: d.nodeId })
       apply((p) => moveNode(p, d.nodeId, s.point))
+    } else if (d.kind === 'item') {
+      apply((p) => moveItem(p, d.id, sub(pt, d.grab), { tolerance: placeTolerance, disabled: e.altKey }))
     } else if (d.kind === 'opening') {
       apply((p) => {
         const o = p.openings.find((x) => x.id === d.id)!
@@ -435,6 +469,22 @@ export function PlanView() {
   const measureEnd = measure.length === 2 ? measure[1]! : measure.length === 1 && tool === 'measure' ? (snap?.point ?? null) : null
   const calibEnd = calibration.length === 2 ? calibration[1]! : calibration.length === 1 && tool === 'calibrate' ? cursor : null
   const roomsInteractive = tool === 'select'
+
+  // Aperçu de l'objet ou de l'ensemble à poser, accroché comme il le sera au clic.
+  const placeGhost = useMemo((): { poly: Vec[]; front: [Vec, Vec] }[] => {
+    if (tool !== 'place' || !placing || !cursor) return []
+    const opts = { tolerance: placeTolerance, disabled: alt }
+    if (placing.kind === 'set') {
+      const r = placeSet(project, placing.key, cursor, opts)
+      if (!r.ok) return []
+      return r.value.itemIds.map((id) => itemOutline(r.project.items.find((i) => i.id === id)!, productOf(r.project, r.project.items.find((i) => i.id === id)!)))
+    }
+    const size = placing.kind === 'catalog' ? catalogEntry(placing.category) : project.products.find((x) => x.id === placing.productId)
+    if (!size) return []
+    const s = snapItem(project, cursor, size, opts)
+    const it = { x: s.center.x, y: s.center.y, rotation: s.rotation ?? 0 }
+    return [itemOutline(it, size)]
+  }, [tool, placing, cursor, project, placeTolerance, alt])
 
   return (
     <div ref={wrapRef} className={`plan tool-${tool}${panning || spaceDown ? ' panning' : ''}`} data-testid="plan">
@@ -533,6 +583,26 @@ export function PlanView() {
             {ghost && <OpeningShape project={project} wall={ghost.wall} opening={ghost.opening} ghost />}
           </g>
 
+          {/* Meubles (vue Projet) */}
+          <g pointerEvents={tool === 'select' ? 'auto' : 'none'}>
+            {items.map((i) => (
+              <ItemShape
+                key={i.id}
+                item={i}
+                product={productOf(project, i)}
+                selected={selection?.kind === 'item' && selection.id === i.id}
+                conflict={conflicts.has(i.id)}
+                px={px}
+              />
+            ))}
+            {placeGhost.map((g, k) => (
+              <g key={k} data-testid="place-ghost" pointerEvents="none">
+                <path d={toPath(g.poly)} fill="rgba(47, 93, 80, 0.15)" stroke="var(--accent)" strokeWidth={1.5} strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
+                <line x1={g.front[0].x} y1={g.front[0].y} x2={g.front[1].x} y2={g.front[1].y} stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+              </g>
+            ))}
+          </g>
+
           {/* Repères « N » (mur nouveau) et « D » (mur démoli) : jamais la couleur seule */}
           <g pointerEvents="none">
             {[...visibleWalls.filter((w) => w.status === 'new'), ...demolished.map((d) => d.wall)].map((w) => {
@@ -555,8 +625,8 @@ export function PlanView() {
           <g pointerEvents="none">
             {rooms.map((r) => (
               <g key={r.key} data-testid="room-label">
-                <Label at={{ x: r.anchor.x, y: r.anchor.y - px(4) }} size={px(14)} weight={600} muted={!r.label}>
-                  {r.label?.name ?? 'Pièce sans nom'}
+                <Label at={{ x: r.anchor.x, y: r.anchor.y - px(4) }} size={px(14)} weight={600} muted={!r.label?.name}>
+                  {r.label?.name || 'Pièce sans nom'}
                 </Label>
                 <Label at={{ x: r.anchor.x, y: r.anchor.y + px(14) }} size={px(13)}>
                   {formatArea(r.area)}
@@ -855,6 +925,56 @@ function OpeningShape({ project, wall, opening: o, selected = false, ghost = fal
     <g data-opening-id={ghost ? undefined : o.id} data-testid={ghost ? 'opening-ghost' : `opening-${o.id}`} opacity={ghost ? 0.6 : 1} style={{ cursor: ghost ? undefined : 'grab' }}>
       <path d={toPath(gap)} fill={selected ? '#e7efec' : PLAN_BG} />
       {detail}
+    </g>
+  )
+}
+
+/** Contour d'un objet et son côté avant (le dos est contre le mur). */
+function itemOutline(item: Pick<Item, 'x' | 'y' | 'rotation'>, size: Pick<Product, 'width' | 'depth'>): { poly: Vec[]; front: [Vec, Vec] } {
+  const poly = footprint(item, size.width, size.depth, item.rotation)
+  return { poly, front: [poly[2]!, poly[3]!] }
+}
+
+/**
+ * Meuble vu de dessus : contour, trait épais côté avant, nom s'il tient.
+ * En conflit : contour orange et icône « ! » (jamais la couleur seule). Posé en hauteur : contour en pointillés.
+ */
+function ItemShape({ item, product, selected, conflict, px }: { item: Item; product: Product; selected: boolean; conflict: boolean; px: (n: number) => number }) {
+  const { poly, front } = itemOutline(item, product)
+  const stroke = selected ? 'var(--accent)' : conflict ? '#b54708' : '#6b6259'
+  const small = Math.min(product.width, product.depth)
+  const fontSize = px(12)
+  const showName = product.width > fontSize * product.name.length * 0.6 && small > fontSize * 1.6
+  const rug = product.category === 'rug'
+  return (
+    <g data-item-id={item.id} data-testid={`item-${item.id}`} data-conflict={conflict ? 'true' : undefined} style={{ cursor: 'move' }}>
+      <title>
+        {product.name}
+        {conflict ? ' — chevauche un mur ou un autre objet' : ''}
+      </title>
+      <path
+        d={toPath(poly)}
+        fill={product.color}
+        fillOpacity={rug || item.elevation > 0 ? 0.3 : 0.75}
+        stroke={stroke}
+        strokeWidth={selected || conflict ? 2.5 : 1}
+        strokeDasharray={item.elevation > 0 ? '5 3' : undefined}
+        vectorEffect="non-scaling-stroke"
+      />
+      <line x1={front[0].x} y1={front[0].y} x2={front[1].x} y2={front[1].y} stroke={stroke} strokeWidth={selected || conflict ? 3 : 2} vectorEffect="non-scaling-stroke" />
+      {showName && (
+        <text x={item.x} y={item.y + fontSize * 0.35} fontSize={fontSize} textAnchor="middle" fill="var(--ink)" pointerEvents="none" fontFamily="var(--font-sans)">
+          {product.name}
+        </text>
+      )}
+      {conflict && (
+        <g pointerEvents="none" data-testid={`item-conflict-${item.id}`}>
+          <circle cx={item.x} cy={item.y - (showName ? fontSize * 1.4 : 0)} r={px(8)} fill="#fff" stroke="#b54708" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <text x={item.x} y={item.y - (showName ? fontSize * 1.4 : 0) + px(4)} fontSize={px(12)} textAnchor="middle" fontWeight={700} fill="#b54708">
+            !
+          </text>
+        </g>
+      )}
     </g>
   )
 }

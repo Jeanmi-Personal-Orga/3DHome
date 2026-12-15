@@ -53,11 +53,11 @@ Statuts des murs, vues Existant et Projet, avertissement, budget, lignes de trav
 Catalogue générique d'environ 30 objets, ensembles, déplacement, accrochage, conflits, couleurs.
 
 - [ ] Je pose une cuisine et une chambre en moins de deux minutes
-- [ ] Changer les dimensions adapte la forme sans modifier les autres objets
-- [ ] Un meuble s'aligne contre un mur en biais
-- [ ] Aucun objet générique n'a de prix inventé
-- [ ] « Je l'ai déjà » retire l'objet du total
-- [ ] La 3D reste fluide avec 60 murs et 100 objets
+- [x] Changer les dimensions adapte la forme sans modifier les autres objets
+- [x] Un meuble s'aligne contre un mur en biais
+- [x] Aucun objet générique n'a de prix inventé
+- [x] « Je l'ai déjà » retire l'objet du total
+- [x] La 3D reste fluide avec 60 murs et 100 objets
 
 Objets de départ :
 

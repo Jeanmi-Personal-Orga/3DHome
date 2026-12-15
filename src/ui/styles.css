@@ -212,3 +212,31 @@ p { margin: 0; }
 .dialog .row { display: flex; justify-content: flex-end; gap: var(--s-sm); }
 .btn-warning { background: var(--error); border-color: var(--error); }
 .btn-warning:hover { background: #912018; }
+
+/* Étape 5 : panneau de gauche repliable, catalogue, meubles */
+.sidebar { gap: var(--s-xs); }
+.fold { display: flex; flex-direction: column; }
+.fold-main + .fold-main { border-top: 1px solid var(--border); margin-top: var(--s-sm); padding-top: var(--s-sm); }
+.fold-head {
+  display: flex; align-items: center; gap: var(--s-sm); width: 100%; min-height: 44px; padding: 0 var(--s-xs);
+  background: none; border: none; border-radius: var(--radius); cursor: pointer; text-align: left; color: var(--ink); font: inherit;
+}
+.fold-head:hover { background: rgba(17, 24, 39, 0.04); }
+.fold-main > .fold-head .fold-title { font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); font-weight: 600; }
+.fold-sub > .fold-head { min-height: 36px; font-size: 15px; font-weight: 600; }
+.fold-arrow { width: 14px; color: var(--text-3); font-size: 12px; }
+.fold-count { margin-left: auto; font-size: 12px; color: var(--text-3); }
+.fold-body[hidden] { display: none; }
+.fold-body { display: flex; flex-direction: column; gap: var(--s-sm); padding: var(--s-xs) 0 var(--s-sm); }
+.fold-list { display: flex; flex-direction: column; gap: var(--s-sm); }
+.catalog-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-xs); }
+.catalog-item { width: 100%; justify-content: space-between; min-height: 40px; padding: 0 var(--s-sm); font-size: 14px; text-align: left; }
+.catalog-item .catalog-size { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.catalog-item[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.catalog-item[aria-pressed='true'] .catalog-size { color: #e7efec; }
+.sidebar .hint, .sidebar-help { font-size: 14px; color: var(--text-2); }
+.sidebar-help { margin-top: var(--s-sm); }
+.plan.tool-place svg { cursor: copy; }
+.color-input { width: 64px; height: 44px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); cursor: pointer; }
+.budget-lines .line-link { background: none; border: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.budget-lines .line-link:hover { text-decoration: underline; }

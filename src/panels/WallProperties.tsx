@@ -1,5 +1,5 @@
 import { formatLength } from '../core/format'
-import { LengthField, reason as res } from './fields'
+import { ColorField, LengthField, reason as res } from './fields'
 import type { Wall, WallStructure } from '../core/schema'
 import { deleteWall, setWallLength, updateWall, wallLength } from '../core/walls'
 import { useEditorStore } from '../store/editorStore'
@@ -51,6 +51,14 @@ export function WallProperties({ wall }: { wall: Wall }) {
         </select>
         <span className="help">Dans le doute, laisse « Inconnu ». L’application ne peut pas savoir si un mur est porteur.</span>
       </div>
+      <ColorField
+        id="wall-color"
+        label="Couleur des faces (3D)"
+        color={wall.color}
+        fallback="#f3f1ed"
+        onCommit={(c) => apply((p) => updateWall(p, wall.id, { color: c }))}
+        onReset={() => apply((p) => updateWall(p, wall.id, { color: null }))}
+      />
       <div className="row">
         {wall.status === 'existing' && (
           <button type="button" className="btn" onClick={() => requestDemolish(wall.id)}>

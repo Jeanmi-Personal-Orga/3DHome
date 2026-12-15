@@ -2,7 +2,8 @@ import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type R
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
 import { computeBudget, hasWallChanges } from './core/costs'
-import { formatArea, formatMoney, formatMoneyDelta, lengthToInput, moneyToInput, parseLength, parseMoney } from './core/format'
+import { formatArea, formatMoney, formatMoneyDelta, moneyToInput, parseMoney } from './core/format'
+import { deleteItem, duplicateItem, rotateItem } from './core/furniture'
 import { deleteOpening } from './core/openings'
 import { computeRooms } from './core/rooms'
 import type { Project } from './core/schema'
@@ -14,20 +15,12 @@ import { RoomProperties } from './panels/RoomProperties'
 import { BackgroundPanel } from './panels/BackgroundPanel'
 import { BudgetPanel } from './panels/BudgetPanel'
 import { DemolishDialog } from './panels/DemolishDialog'
+import { ItemProperties } from './panels/ItemProperties'
+import { Sidebar } from './panels/Sidebar'
 import { flushOnExit, hasUnsavedChanges, markLoaded, retrySave, useSaveStatus } from './store/autosave'
 import { useEditorStore, type Layout, type Tool } from './store/editorStore'
 import { EXISTING_READ_ONLY, history, useProjectStore } from './store/projectStore'
 import type { ViewKind } from './core/rooms'
-
-const TOOLS: { id: Tool; label: string; key: string }[] = [
-  { id: 'select', label: 'Sélection', key: 'V' },
-  { id: 'wall', label: 'Mur', key: 'M' },
-  { id: 'door', label: 'Porte', key: 'P' },
-  { id: 'window', label: 'Fenêtre', key: 'F' },
-  { id: 'split', label: 'Couper', key: 'C' },
-  { id: 'demolish', label: 'Casser', key: 'K' },
-  { id: 'measure', label: 'Mesurer', key: 'L' },
-]
 
 const VIEWS: { id: ViewKind; label: string; title: string }[] = [
   { id: 'existing', label: 'Existant', title: 'Le logement avant travaux' },
@@ -67,15 +60,6 @@ const LAYOUTS: { id: Layout; label: string }[] = [
 ]
 
 const KEYS: Record<string, Tool> = { v: 'select', m: 'wall', p: 'door', f: 'window', c: 'split', k: 'demolish', l: 'measure' }
-
-const TOOL_HELP: Partial<Record<Tool, string>> = {
-  door: 'Clique sur un mur pour y poser une porte. Elle s’ouvre du côté du curseur.',
-  window: 'Clique sur un mur pour y poser une fenêtre.',
-  split: 'Clique sur un mur à l’endroit où le couper en deux.',
-  demolish: 'Clique sur un mur pour le casser. Il reste en pointillés sur le plan et une ligne de travaux est ajoutée. Pour n’en casser qu’une partie, coupe-le d’abord.',
-  measure: 'Clique deux points pour mesurer une distance. Rien n’est enregistré. Échap pour effacer.',
-  calibrate: 'Mise à l’échelle : suis les étapes dans le panneau de droite.',
-}
 
 const isTyping = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null
@@ -149,13 +133,11 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
 }
 
 function EditorScreen({ project, onBack }: { project: Project; onBack: () => void }) {
-  const tool = useEditorStore((s) => s.tool)
   const selection = useEditorStore((s) => s.selection)
   const layout = useEditorStore((s) => s.layout)
   const view = useEditorStore((s) => s.view)
   const [panelTab, setPanelTab] = useState<'properties' | 'budget'>('properties')
-  const thickness = useEditorStore((s) => s.newWallThickness)
-  const { setTool, select, notify, setNewWallThickness } = useEditorStore.getState()
+  const { setTool, select, notify } = useEditorStore.getState()
   const canUndo = useStore(useProjectStore.temporal, (s) => s.pastStates.length > 0)
   const canRedo = useStore(useProjectStore.temporal, (s) => s.futureStates.length > 0)
   const apply = useProjectStore((s) => s.apply)
@@ -178,21 +160,36 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         history.redo()
         return
       }
-      if (mod || e.altKey) return
       const st = useEditorStore.getState()
+      const item = st.selection?.kind === 'item' ? st.selection.id : null
+      if (mod && k === 'd') {
+        e.preventDefault()
+        if (!item) return
+        const r = useProjectStore.getState().apply((p) => duplicateItem(p, item))
+        if (r.ok) select({ kind: 'item', id: r.value.itemId })
+        else notify(r.reason)
+        return
+      }
+      if (mod || e.altKey) return
+      if (k === 'r' && item) {
+        const r = useProjectStore.getState().apply((p) => rotateItem(p, item, 90))
+        if (!r.ok) notify(r.reason)
+        e.preventDefault()
+        return
+      }
       if (st.tool === 'wall' && st.draftFrom && /^[0-9.,]$/.test(e.key)) return
       const t = KEYS[k]
       if (t) setTool(t)
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && (st.selection?.kind === 'wall' || st.selection?.kind === 'opening')) {
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && (st.selection?.kind === 'wall' || st.selection?.kind === 'opening' || st.selection?.kind === 'item')) {
         const sel = st.selection
-        const r = useProjectStore.getState().apply((p) => (sel.kind === 'wall' ? deleteWall(p, sel.id) : deleteOpening(p, sel.id)))
+        const r = useProjectStore.getState().apply((p) => (sel.kind === 'wall' ? deleteWall(p, sel.id) : sel.kind === 'item' ? deleteItem(p, sel.id) : deleteOpening(p, sel.id)))
         if (r.ok) select(null)
         e.preventDefault()
       }
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [setTool, select])
+  }, [setTool, select, notify])
 
   const rooms = useMemo(() => computeRooms(project, view), [project, view])
   const totalArea = rooms.reduce((s, r) => s + r.area, 0)
@@ -217,7 +214,9 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
   const selectedWall = selection?.kind === 'wall' ? project.walls.find((w) => w.id === selection.id) : undefined
   const selectedOpening = selection?.kind === 'opening' ? project.openings.find((o) => o.id === selection.id) : undefined
   const selectedRoom = selection?.kind === 'room' ? rooms.find((r) => r.key === selection.key) : undefined
-  const selectionExists = !selection || !!(selectedWall || selectedOpening || selectedRoom)
+  // Les meubles n'existent que dans la vue Projet.
+  const selectedItem = selection?.kind === 'item' && view === 'project' ? project.items.find((i) => i.id === selection.id) : undefined
+  const selectionExists = !selection || !!(selectedWall || selectedOpening || selectedRoom || selectedItem)
   useEffect(() => {
     if (!selectionExists) select(null)
   }, [selectionExists, select])
@@ -263,46 +262,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         </div>
       </header>
 
-      <nav className="sidebar" aria-label="Outils">
-        <h2>Outils</h2>
-        {TOOLS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="btn tool"
-            aria-pressed={tool === t.id}
-            onClick={() => setTool(t.id)}
-            data-testid={`tool-${t.id}`}
-          >
-            {t.label}
-            <kbd>{t.key}</kbd>
-          </button>
-        ))}
-        {tool === 'wall' && (
-          <div className="field" style={{ marginTop: 16 }}>
-            <label htmlFor="new-wall-thickness">Épaisseur des nouveaux murs (cm)</label>
-            <input
-              id="new-wall-thickness"
-              inputMode="decimal"
-              defaultValue={lengthToInput(thickness, 'cm')}
-              onBlur={(e) => {
-                const v = parseLength(e.target.value, 'cm')
-                if (v) setNewWallThickness(v)
-                else {
-                  e.target.value = lengthToInput(thickness, 'cm')
-                  notify('Épaisseur invalide.')
-                }
-              }}
-            />
-            <span className="help">Clique pour poser les points. Tape une longueur puis Entrée. Le tracé s’arrête quand tu rejoins un mur ; sinon Échap ou double-clic. Alt : sans accrochage.</span>
-          </div>
-        )}
-        {TOOL_HELP[tool] && (
-          <p className="hint" style={{ fontSize: 14, color: 'var(--text-2)', marginTop: 8 }}>
-            {TOOL_HELP[tool]}
-          </p>
-        )}
-      </nav>
+      <Sidebar project={project} />
 
       <main className={`workspace layout-${layout}`}>
         {locked && (
@@ -338,6 +298,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
           <WallProperties wall={selectedWall} />
         ) : selectedOpening ? (
           <OpeningProperties opening={selectedOpening} />
+        ) : selectedItem ? (
+          <ItemProperties item={selectedItem} />
         ) : selectedRoom && selection?.kind === 'room' ? (
           <RoomProperties room={selectedRoom} at={selection.at} />
         ) : (

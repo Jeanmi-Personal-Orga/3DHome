@@ -41,7 +41,20 @@ export function BudgetPanel({ project }: { project: Project }) {
           {furniture.map((l) => (
             <li key={l.productId} className={l.amount === null ? 'missing' : undefined}>
               <span>
-                {l.label}
+                <button
+                  type="button"
+                  className="line-link"
+                  title="Voir l’objet sur le plan"
+                  onClick={() => {
+                    const item = project.items.find((i) => i.productId === l.productId && !i.owned)
+                    if (!item) return
+                    const st = useEditorStore.getState()
+                    if (st.view !== 'project') st.setView('project')
+                    st.select({ kind: 'item', id: item.id })
+                  }}
+                >
+                  {l.label}
+                </button>
                 {l.quantity > 1 && <span className="qty"> × {l.quantity}</span>}
               </span>
               <span className="amount">{l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}</span>

@@ -63,8 +63,8 @@ type Opening = {
 type RoomLabel = {             // point d'ancrage dans la pièce
   id: string
   x: number; y: number
-  name: string
-  floorColor: string | null
+  name: string                 // vide : pièce sans nom (étiquette créée pour sa couleur de sol)
+  floorColor: string | null    // propre à la vue : repeindre le sol dans le Projet ne change pas l'Existant
   view: 'existing' | 'project'
 }
 

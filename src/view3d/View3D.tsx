@@ -10,7 +10,9 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { segmentIntersection, signedArea, type Vec } from '../core/geometry'
 import { computeSolids, prismTriangles, toWorld, type Pane, type WallSolid } from '../core/mesh3d'
 import { computeRooms, wallsOfView, type Room } from '../core/rooms'
-import type { Project } from '../core/schema'
+import type { Item, Product, Project } from '../core/schema'
+import { productOf } from '../core/furniture'
+import { itemParts, type Tone } from '../core/furniture3d'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 
@@ -378,6 +380,7 @@ function Model({ project }: { project: Project }) {
       {solids.panes.map((p) => (
         <PaneMesh key={p.openingId} pane={p} material={selection?.kind === 'opening' && selection.id === p.openingId ? materials.selectedGlass : materials.glass} />
       ))}
+      {view === 'project' && <Furniture project={project} selectedId={selection?.kind === 'item' ? selection.id : null} />}
     </group>
   )
 }
@@ -492,5 +495,99 @@ function Floor({ room, selected, materials, color }: { room: Room; selected: boo
         useEditorStore.getState().setCamera({ kind: 'inside', at: toPlan(e) })
       }}
     />
+  )
+}
+
+// ——— Meubles ———
+
+/** Couleurs fixes de certaines matières ; les autres se déduisent de la couleur de l'objet. */
+const TONE_COLORS: Partial<Record<Tone, string>> = { metal: '#9ca3af', glass: '#a9c8d8', green: '#5b8c5a' }
+const SELECTED_TONES: Record<Tone, string> = { main: '#cfe1da', dark: '#2f5d50', light: '#e7efec', metal: '#2f5d50', glass: '#2f5d50', green: '#2f5d50' }
+
+function toneColor(base: string, tone: Tone): string {
+  const fixed = TONE_COLORS[tone]
+  if (fixed) return fixed
+  const c = new THREE.Color(base)
+  if (tone === 'dark') c.lerp(new THREE.Color('#000000'), 0.3)
+  if (tone === 'light') c.lerp(new THREE.Color('#ffffff'), 0.55)
+  return `#${c.getHexString()}`
+}
+
+/** Formes unitaires et matières partagées par tous les meubles : peu d'objets three.js, même avec 100 meubles. */
+function useFurnitureKit() {
+  const kit = useMemo(
+    () => ({
+      box: new THREE.BoxGeometry(1, 1, 1),
+      cylinder: new THREE.CylinderGeometry(0.5, 0.5, 1, 20),
+      sphere: new THREE.SphereGeometry(0.5, 16, 12),
+      materials: new Map<string, THREE.MeshStandardMaterial>(),
+    }),
+    [],
+  )
+  useEffect(
+    () => () => {
+      kit.box.dispose()
+      kit.cylinder.dispose()
+      kit.sphere.dispose()
+      kit.materials.forEach((m) => m.dispose())
+    },
+    [kit],
+  )
+  const material = (color: string, glass: boolean) => {
+    const key = `${color}${glass ? ':glass' : ''}`
+    let m = kit.materials.get(key)
+    if (!m) {
+      m = glass
+        ? new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.45, roughness: 0.2, depthWrite: false })
+        : new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
+      kit.materials.set(key, m)
+    }
+    return m
+  }
+  return { ...kit, material }
+}
+
+type FurnitureKit = ReturnType<typeof useFurnitureKit>
+
+function Furniture({ project, selectedId }: { project: Project; selectedId: string | null }) {
+  const kit = useFurnitureKit()
+  return (
+    <group>
+      {project.items.map((i) => (
+        <FurnitureMesh key={i.id} item={i} product={productOf(project, i)} selected={i.id === selectedId} kit={kit} />
+      ))}
+    </group>
+  )
+}
+
+/**
+ * Un meuble : ses pièces dans le repère de l'objet, posé à sa place.
+ * Le plan a l'axe y vers le bas et tourne dans le sens horaire à l'écran ; en 3D, y devient z :
+ * la même rotation s'écrit −θ autour de l'axe vertical.
+ */
+function FurnitureMesh({ item, product, selected, kit }: { item: Item; product: Product; selected: boolean; kit: FurnitureKit }) {
+  const parts = useMemo(() => itemParts(product.category, product.width, product.depth, product.height), [product.category, product.width, product.depth, product.height])
+  const [x, y, z] = toWorld(item, item.elevation)
+  return (
+    <group
+      position={[x, y, z]}
+      rotation={[0, (-item.rotation * Math.PI) / 180, 0]}
+      userData={{ itemId: item.id }}
+      onClick={(e) => {
+        if (!isClick(e)) return
+        e.stopPropagation()
+        useEditorStore.getState().select({ kind: 'item', id: item.id })
+      }}
+    >
+      {parts.map((p, k) => (
+        <mesh
+          key={k}
+          geometry={p.shape === 'box' ? kit.box : p.shape === 'cylinder' ? kit.cylinder : kit.sphere}
+          material={kit.material(selected ? SELECTED_TONES[p.tone] : toneColor(product.color, p.tone), p.tone === 'glass')}
+          position={[p.x / 1000, p.z / 1000, p.y / 1000]}
+          scale={[p.sx / 1000, p.sz / 1000, p.sy / 1000]}
+        />
+      ))}
+    </group>
   )
 }

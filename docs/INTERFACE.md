@@ -24,6 +24,12 @@ Le total reste visible en permanence. À chaque changement de prix, afficher bri
 
 La vue Existant est en lecture seule une fois qu'un mur a été démoli ou ajouté ; un message propose de passer en vue Projet. Les meubles posés n'apparaissent que dans la vue Projet.
 
+## Panneau de gauche
+
+Deux sections repliables, **Outils** et **Catalogue**. Dans le catalogue, chaque catégorie (ensembles, pièces, « Mes produits ») se replie aussi ; une recherche ouvre les catégories qui ont des résultats. L'état ouvert ou fermé est une préférence d'affichage, gardée par le navigateur et non dans le projet. Les raccourcis clavier des outils restent actifs quand la section Outils est fermée.
+
+Choisir un objet ou un ensemble du catalogue active la pose : un aperçu suit le curseur, accroché comme il le sera ; un clic pose, Échap annule. Poser un meuble passe en vue Projet.
+
 ## Outils
 
 | Outil | Touche | Comportement |
@@ -49,6 +55,8 @@ Pendant le tracé d'un mur, taper un nombre fixe sa longueur ; Entrée valide. M
 | Mur démoli | Contour rouge en pointillés, marqué « D » |
 | Structure inconnue | Point d'interrogation quand le mur est sélectionné |
 | Pièce | Nom et surface au centre |
+| Meuble | Vue de dessus, trait épais du côté avant (le dos va contre le mur) |
+| Meuble posé en hauteur | Contour en pointillés, plus transparent |
 | Objet en conflit | Contour orange et icône |
 
 Ne jamais compter sur la couleur seule.
