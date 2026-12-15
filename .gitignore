@@ -5,3 +5,4 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 mon-plan-3d.zip
+dist-server/

@@ -101,7 +101,7 @@ describe('accès local uniquement', () => {
     server.close()
     // Et le point d'entrée réel utilise bien cette adresse.
     const main = await readFile(join(import.meta.dirname, 'main.ts'), 'utf8')
-    expect(main).toMatch(/HOST = '127\.0\.0\.1'/)
+    expect(main).toMatch(/HOST = process\.env\.HOST \?\? '127\.0\.0\.1'/)
     expect(main).toMatch(/hostname: HOST/)
   })
 })
@@ -141,5 +141,22 @@ describe('images', () => {
   it('refuse un identifiant d’image suspect', async () => {
     expect((await app.request('/api/images/..%2F..%2Fprojects', { headers: local })).status).toBe(404)
     expect((await app.request('/api/images/abc', { headers: local })).status).toBe(404)
+  })
+})
+
+describe('interface compilée', () => {
+  it('sert index.html et les fichiers, avec le même contrôle d’accès local', async () => {
+    const web = await mkdtemp(join(tmpdir(), 'plan3d-web-'))
+    await writeFile(join(web, 'index.html'), '<!doctype html><title>Mon Plan 3D</title>')
+    await mkdir(join(web, 'assets'))
+    await writeFile(join(web, 'assets', 'app.js'), 'console.log(1)')
+    const withWeb = createApp(dir, { staticDir: web })
+    expect(await (await withWeb.request('/', { headers: local })).text()).toContain('Mon Plan 3D')
+    expect(await (await withWeb.request('/assets/app.js', { headers: local })).text()).toBe('console.log(1)')
+    // L'API reste prioritaire.
+    expect((await withWeb.request('/api/projects', { headers: local })).status).toBe(200)
+    // Un site extérieur reste refusé.
+    expect((await withWeb.request('/', { headers: { host: 'attaquant.example' } })).status).toBe(403)
+    await rm(web, { recursive: true, force: true })
   })
 })

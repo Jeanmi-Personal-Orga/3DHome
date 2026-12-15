@@ -1,5 +1,7 @@
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { serveStatic } from '@hono/node-server/serve-static'
+import { relative } from 'node:path'
 import { ImageStore, MAX_IMAGE_BYTES } from './images'
 import { parseProject } from '../src/core/schema'
 import { Storage } from './storage'
@@ -26,7 +28,7 @@ export function isLocalOrigin(origin: string | undefined): boolean {
   }
 }
 
-export function createApp(dataDir: string) {
+export function createApp(dataDir: string, options: { staticDir?: string } = {}) {
   const storage = new Storage(dataDir)
   const images = new ImageStore(dataDir)
   const app = new Hono()
@@ -94,6 +96,13 @@ export function createApp(dataDir: string) {
       'x-content-type-options': 'nosniff',
     })
   })
+
+  // Interface compilée : fichiers de `dist/`, et index.html pour tout le reste (navigation par #).
+  if (options.staticDir) {
+    const root = relative(process.cwd(), options.staticDir) || '.'
+    app.use('*', serveStatic({ root }))
+    app.get('*', serveStatic({ root, path: 'index.html' }))
+  }
 
   return app
 }

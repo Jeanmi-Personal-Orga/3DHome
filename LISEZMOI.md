@@ -34,6 +34,23 @@ Avance une étape à la fois : une erreur se corrige bien plus facilement tout d
 - Une image de ton plan (PNG ou JPG ; pour un PDF, fais une capture d'écran).
 - Au moins une longueur réelle sûre, par exemple un mur mesuré au mètre. Elle sert à mettre tout le plan à l'échelle.
 
+## Lancer avec Docker (sans installer Node.js)
+
+Il faut Docker avec Docker Compose. Dans le dossier du projet :
+
+```
+mkdir -p data
+docker compose up -d --build
+```
+
+Ouvre ensuite http://127.0.0.1:8080. L'application reste privée : elle n'est joignable que depuis cet ordinateur, jamais depuis le réseau.
+
+- Arrêter : `docker compose down`
+- Mettre à jour après une modification du code : `docker compose up -d --build`
+- Voir les messages du serveur : `docker compose logs -f`
+
+Le conteneur redémarre tout seul avec l'ordinateur tant que tu ne l'as pas arrêté. Les projets sont enregistrés dans le même dossier `data/` qu'avec `npm run dev`.
+
 ## Où sont mes projets ?
 
 Dans le dossier `data/`. Pour les sauvegarder, copie ce dossier. Il n'est jamais envoyé sur Git.

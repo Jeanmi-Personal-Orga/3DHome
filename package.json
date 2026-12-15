@@ -10,6 +10,8 @@
     "dev": "concurrently -k -n serveur,interface -c green,blue \"npm:dev:server\" \"npm:dev:web\"",
     "dev:server": "tsx watch server/main.ts",
     "dev:web": "vite",
+    "build": "vite build && vite build --ssr server/main.ts --outDir dist-server --emptyOutDir",
+    "start": "node dist-server/main.js",
     "check": "npm run typecheck && npm run lint && npm run test",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
