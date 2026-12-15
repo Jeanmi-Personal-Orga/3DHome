@@ -46,6 +46,8 @@ Aussi : `Ctrl+Z`, `Ctrl+Maj+Z`, `Ctrl+D` dupliquer, `R` tourner de 90°, `Suppr`
 
 Pendant le tracé d'un mur, taper un nombre fixe sa longueur ; Entrée valide. Maintenir Alt désactive l'accrochage.
 
+Sur le plan, en haut à droite : zoomer, dézoomer, recentrer, et un bouton qui affiche ou masque le quadrillage (carreaux de 1 m, une ligne tous les 10 m quand on dézoome beaucoup). Ce choix est une préférence d'affichage gardée par le navigateur : il ne modifie pas le projet et n'entre pas dans l'historique.
+
 ## Représentation sur le plan
 
 | Élément | Aspect |

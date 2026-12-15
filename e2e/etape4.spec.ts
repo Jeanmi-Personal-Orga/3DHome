@@ -123,7 +123,7 @@ test('un mur tracé en vue Projet est un mur nouveau', async ({ page }) => {
   await openExample(page)
   await page.getByTestId('view-project').click()
   await page.keyboard.press('m')
-  const plan = page.getByTestId('plan').locator('svg')
+  const plan = page.getByRole('application', { name: 'Plan 2D' })
   const box = (await plan.boundingBox())!
   // Une cloison dans le séjour, en tapant sa longueur.
   await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.45)

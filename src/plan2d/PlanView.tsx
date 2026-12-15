@@ -14,6 +14,7 @@ import { history, useProjectStore } from '../store/projectStore'
 import { useEditorStore } from '../store/editorStore'
 import { requestDemolish } from '../panels/demolish'
 import { useImageSize } from './useImageSize'
+import { usePreference } from '../ui/usePreference'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
 const SNAP_PX = 10
@@ -76,6 +77,8 @@ export function PlanView() {
   const [panning, setPanning] = useState(false)
   const panRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   const dragRef = useRef<Drag | null>(null)
+  // Quadrillage de 1 m : préférence d'affichage, hors projet et hors historique.
+  const [grid, setGrid] = usePreference('plan:grid', true)
 
   const bg = project.background
   const imageUrl = bg ? `/api/images/${bg.imageId}` : null
@@ -499,13 +502,8 @@ export function PlanView() {
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
       >
-        <defs>
-          <pattern id="grid-1m" width={1000} height={1000} patternUnits="userSpaceOnUse">
-            <path d="M 1000 0 L 0 0 0 1000" fill="none" stroke="#e5e7eb" vectorEffect="non-scaling-stroke" />
-          </pattern>
-        </defs>
         <g transform={`translate(${v.ox} ${v.oy}) scale(${v.scale})`}>
-          <rect x={visible.x} y={visible.y} width={visible.w} height={visible.h} fill="url(#grid-1m)" />
+          {grid && <GridLines visible={visible} scale={v.scale} />}
 
           {/* Plan importé en fond */}
           {bg && imageUrl && imageSize && (
@@ -734,6 +732,21 @@ export function PlanView() {
         </button>
         <button className="btn" type="button" onClick={() => setView(fitView(project, size.w, size.h, imageSize))} aria-label="Recentrer le plan">
           ⤢
+        </button>
+        <button
+          className="btn grid-toggle"
+          type="button"
+          aria-pressed={grid}
+          aria-label={grid ? 'Masquer le quadrillage' : 'Afficher le quadrillage'}
+          title={grid ? 'Masquer le quadrillage (carreaux de 1 m)' : 'Afficher le quadrillage (carreaux de 1 m)'}
+          onClick={() => setGrid(!grid)}
+          data-testid="grid-toggle"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="2.5" y="2.5" width="15" height="15" rx="1" />
+            <path d="M7.5 2.5v15M12.5 2.5v15M2.5 7.5h15M2.5 12.5h15" />
+            {!grid && <path d="M3 17L17 3" strokeWidth="2" />}
+          </svg>
         </button>
       </div>
 
@@ -977,4 +990,19 @@ function ItemShape({ item, product, selected, conflict, px }: { item: Item; prod
       )}
     </g>
   )
+}
+
+/**
+ * Quadrillage en vraies lignes, une par mètre, d'un pixel à l'écran quel que soit le zoom.
+ * (Un motif SVG ne garde pas l'épaisseur à l'écran : ses lignes devenaient invisibles.)
+ * Très dézoomé, seules les lignes tous les 10 m restent, pour ne pas griser le plan.
+ */
+function GridLines({ visible, scale }: { visible: { x: number; y: number; w: number; h: number }; scale: number }) {
+  const step = 1000 * scale >= 8 ? 1000 : 10000
+  const xs: number[] = []
+  const ys: number[] = []
+  for (let x = Math.ceil(visible.x / step) * step; x <= visible.x + visible.w; x += step) xs.push(x)
+  for (let y = Math.ceil(visible.y / step) * step; y <= visible.y + visible.h; y += step) ys.push(y)
+  const d = [...xs.map((x) => `M${x} ${visible.y}V${visible.y + visible.h}`), ...ys.map((y) => `M${visible.x} ${y}H${visible.x + visible.w}`)].join('')
+  return <path d={d} stroke="#dfe2e6" strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" pointerEvents="none" data-testid="plan-grid" data-step={step} />
 }

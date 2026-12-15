@@ -18,7 +18,7 @@ async function openExample(page: Page, furnish: Furnish = 'keep') {
 
 /** Point du plan (mm) → position à l'écran, d'après la transformation du dessin SVG. */
 async function screenOf(page: Page, x: number, y: number) {
-  const svg = page.getByTestId('plan').locator('svg')
+  const svg = page.getByRole('application', { name: 'Plan 2D' })
   const box = (await svg.boundingBox())!
   const t = await svg.locator('> g').first().getAttribute('transform')
   const m = /translate\(([-\d.e]+) ([-\d.e]+)\) scale\(([-\d.e]+)\)/.exec(t!)!

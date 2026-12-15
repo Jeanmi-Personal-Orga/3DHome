@@ -7,6 +7,7 @@ import { CATALOG, ROOM_LABELS, SETS, type CatalogRoom } from '../core/catalog'
 import { lengthToInput, parseLength } from '../core/format'
 import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
+import { usePreference } from '../ui/usePreference'
 
 export const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V' },
@@ -28,29 +29,6 @@ const TOOL_HELP: Partial<Record<Tool, string>> = {
   place: 'Clique sur le plan pour poser. Près d’un mur, l’objet se met dos au mur. Alt : sans accrochage. Échap : annuler.',
 }
 
-const STORAGE_PREFIX = 'mon-plan-3d:sidebar:'
-
-/** Section ouverte ou fermée, retenue d'une visite à l'autre. */
-function useOpen(key: string, initial: boolean): [boolean, (v: boolean) => void] {
-  const [open, setOpen] = useState(() => {
-    try {
-      const v = localStorage.getItem(STORAGE_PREFIX + key)
-      return v === null ? initial : v === '1'
-    } catch {
-      return initial
-    }
-  })
-  const set = (v: boolean) => {
-    setOpen(v)
-    try {
-      localStorage.setItem(STORAGE_PREFIX + key, v ? '1' : '0')
-    } catch {
-      // Stockage indisponible : l'état vaut pour cette visite seulement.
-    }
-  }
-  return [open, set]
-}
-
 /** Section repliable : un vrai bouton (clavier, `aria-expanded`) et un contenu masqué quand elle est fermée. */
 function Section({
   id,
@@ -70,7 +48,7 @@ function Section({
   /** Pendant une recherche, les catégories qui ont des résultats s'ouvrent. */
   forceOpen?: boolean
 }) {
-  const [stored, setOpen] = useOpen(id, initial)
+  const [stored, setOpen] = usePreference(`sidebar:${id}`, initial)
   const open = stored || forceOpen
   const bodyId = `section-${id}`
   return (
