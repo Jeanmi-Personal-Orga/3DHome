@@ -78,6 +78,7 @@ Pour un mur porteur, l'application ne propose aucun prix par défaut : la ligne 
 - L'utilisateur vérifie et corrige toujours avant d'ajouter.
 - Si la lecture échoue, le même formulaire s'ouvre vide, avec le lien conservé.
 - Chaque prix garde sa date. Au-delà de 30 jours, il est signalé « à vérifier » ; un bouton l'actualise, un produit à la fois.
+- Dans chaque catégorie du catalogue, des liens « Chercher chez IKEA, But, Leroy Merlin » ouvrent la recherche du site (ou son accueil si l'adresse de recherche n'est pas connue) dans un nouvel onglet du navigateur. L'application ne lit pas ces pages ; l'utilisateur y choisit un produit et l'ajoute ensuite par son lien ou à la main.
 - Importer une liste de produits préparée par l'utilisateur (fichier CSV issu d'un tableur), avec aperçu et validation. Ce n'est pas une aspiration de catalogue : les données viennent de l'utilisateur.
 
 ### 6. Budget

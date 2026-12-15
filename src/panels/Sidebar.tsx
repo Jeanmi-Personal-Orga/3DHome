@@ -8,6 +8,8 @@ import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
 import { usePreference } from '../ui/usePreference'
 import { ProductImport } from './ProductImport'
+import { ShopLinks } from './ShopLinks'
+import { ROOM_SEARCH } from '../core/shops'
 import { WallTracing } from './WallTracing'
 
 export const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -128,6 +130,7 @@ export function Sidebar({ project }: { project: Project }) {
               <ul className="catalog-list">
                 {items.map((c) => entry(c.category, { kind: 'catalog', category: c.category }, c.name, `${cm(c.width)} × ${cm(c.depth)} cm`))}
               </ul>
+              <ShopLinks words={ROOM_SEARCH[room]} testId={`shops-${room}`} />
             </Section>
           )
         })}
@@ -139,6 +142,7 @@ export function Sidebar({ project }: { project: Project }) {
           </Section>
         )}
         <ProductImport project={project} />
+        {q && <ShopLinks words={query.trim()} testId="shops-query" />}
         {q && sets.length === 0 && mine.length === 0 && !CATALOG.some((c) => match(c.name)) && <p className="hint">Aucun objet ne correspond.</p>}
         <p className="hint">Les objets génériques n’ont pas de prix : renseigne-le dans les propriétés de l’objet.</p>
       </Section>

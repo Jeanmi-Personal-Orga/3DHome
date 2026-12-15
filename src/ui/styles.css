@@ -271,3 +271,7 @@ p { margin: 0; }
 .csv-table th { position: sticky; top: 0; background: var(--bg); font-weight: 600; }
 .csv-table td:first-child, .csv-table th:first-child { color: var(--text-2); width: 4em; }
 .csv-table td.missing { color: #b54708; }
+
+/* Liens « Chercher chez… » */
+.shop-links { font-size: 13px; color: var(--text-2); margin: var(--s-xs) 0 var(--s-sm); line-height: 1.6; }
+.shop-links a { color: var(--accent); }
