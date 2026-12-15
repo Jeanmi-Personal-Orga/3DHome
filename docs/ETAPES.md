@@ -18,10 +18,10 @@ Mise en place du projet, schéma, serveur local, sauvegarde, tracé des murs en 
 
 Image de fond et mise à l'échelle, portes, fenêtres, pièces, surfaces, mesure.
 
-- [ ] Sur une image, deux points et une distance donnent la bonne échelle
-- [ ] Les trois surfaces du fichier de test sont exactes à 0,0001 m² près
-- [ ] Une cloison qui ne ferme pas de pièce réduit la surface de son emprise
-- [ ] Une porte suit son mur quand il se déplace et n'en dépasse jamais
+- [x] Sur une image, deux points et une distance donnent la bonne échelle
+- [x] Les trois surfaces du fichier de test sont exactes à 0,0001 m² près
+- [x] Une cloison qui ne ferme pas de pièce réduit la surface de son emprise
+- [x] Une porte suit son mur quand il se déplace et n'en dépasse jamais
 - [ ] Je retrace mon propre plan et l'écart avec les cotes connues est expliqué
 
 ## Étape 3 : Vue 3D

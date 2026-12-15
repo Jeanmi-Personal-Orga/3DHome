@@ -65,7 +65,7 @@ test('poser une porte et une fenêtre, puis la déplacer le long du mur', async 
   await page.mouse.move(door.x + door.width / 2 + 600, door.y + door.height / 2, { steps: 5 })
   await page.mouse.up()
   const offset = page.getByLabel('Distance depuis l’extrémité du mur (m)')
-  await expect(offset).toHaveValue('2,37') // w10 : 3200 mm − 830 mm
+  await expect(offset).toHaveValue('2,27') // w10 : 3200 mm − 100 mm (mur extérieur) − 830 mm
   await page.screenshot({ path: 'test-results/etape2-ouvertures.png' })
 })
 

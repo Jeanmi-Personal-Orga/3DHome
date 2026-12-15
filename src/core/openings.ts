@@ -5,7 +5,7 @@
 import { dot, normalize, sub, type Vec } from './geometry'
 import { nextId } from './ids'
 import type { Opening, Project } from './schema'
-import { getWall, wallEnds, wallLength, type Result } from './walls'
+import { getWall, openingRange, wallEnds, type Result } from './walls'
 
 export type OpeningKind = Opening['kind']
 
@@ -49,9 +49,9 @@ export function addOpening(
   if (!w) return fail('Mur introuvable.')
   if (w.status === 'demolished') return fail('On ne pose rien sur un mur démoli.')
   const def = OPENING_DEFAULTS[kind]
-  const length = Math.floor(wallLength(p, w))
-  if (def.width > length) return fail('Ce mur est trop court pour cette ouverture.')
-  const offset = Math.round(Math.min(Math.max(center - def.width / 2, 0), length - def.width))
+  const r = openingRange(p, w)
+  if (def.width > r.end - r.start) return fail('Ce mur est trop court pour cette ouverture.')
+  const offset = Math.round(Math.min(Math.max(center - def.width / 2, r.start), r.end - def.width))
   if (overlaps(p, wallId, offset, def.width)) return fail('Une autre ouverture occupe déjà cet endroit.')
   const opening: Opening = { id: nextId('o', p.openings), wallId, kind, offset, ...def, hinge: 'start', side }
   return { ok: true, project: { ...p, openings: [...p.openings, opening] }, value: { openingId: opening.id } }
@@ -61,8 +61,8 @@ export function addOpening(
 export function moveOpening(p: Project, openingId: string, offset: number): Result<null> {
   const o = p.openings.find((x) => x.id === openingId)
   if (!o) return fail('Ouverture introuvable.')
-  const length = Math.floor(wallLength(p, getWall(p, o.wallId)!))
-  const clamped = Math.round(Math.min(Math.max(offset, 0), length - o.width))
+  const r = openingRange(p, getWall(p, o.wallId)!)
+  const clamped = Math.round(Math.min(Math.max(offset, r.start), r.end - o.width))
   if (overlaps(p, o.wallId, clamped, o.width, o.id)) return fail('Une autre ouverture occupe déjà cet endroit.')
   return { ok: true, project: { ...p, openings: p.openings.map((x) => (x.id === o.id ? { ...x, offset: clamped } : x)) }, value: null }
 }
@@ -74,13 +74,13 @@ export function updateOpening(p: Project, openingId: string, patch: OpeningPatch
   if (!o) return fail('Ouverture introuvable.')
   const next: Opening = { ...o, ...patch }
   const w = getWall(p, o.wallId)!
-  const length = Math.floor(wallLength(p, w))
+  const r = openingRange(p, w)
   for (const k of ['width', 'height', 'offset', 'sill'] as const) {
     if (!Number.isInteger(next[k]) || next[k] < (k === 'width' || k === 'height' ? 1 : 0)) return fail('Valeur invalide.')
   }
-  if (next.width > length) return fail('L’ouverture serait plus large que le mur.')
-  // Une ouverture élargie reste dans le mur : on la décale vers a si besoin.
-  next.offset = Math.min(next.offset, length - next.width)
+  if (next.width > r.end - r.start) return fail('L’ouverture serait plus large que le mur.')
+  // Une ouverture élargie reste dans le mur : on la décale vers l'intérieur si besoin.
+  next.offset = Math.max(Math.min(next.offset, r.end - next.width), r.start)
   if (next.sill + next.height > w.height) return fail('L’ouverture dépasserait la hauteur du mur.')
   if (overlaps(p, o.wallId, next.offset, next.width, o.id)) return fail('Une autre ouverture occupe déjà cet endroit.')
   return { ok: true, project: { ...p, openings: p.openings.map((x) => (x.id === o.id ? next : x)) }, value: null }

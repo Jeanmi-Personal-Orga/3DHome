@@ -111,6 +111,14 @@ Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Les
 - Couper un mur conserve épaisseur, hauteur, statut, structure et couleur. Ses ouvertures vont sur le bon morceau, avec `offset` recalculé. Refuser une coupe au milieu d'une ouverture.
 - Un mur de longueur nulle ou en double est refusé.
 
+### Place d'une ouverture
+
+- Une ouverture tient dans la **partie utilisable** de son mur : de `start` à `end`, en distance depuis le nœud `a`, sur l'axe.
+- `start` = longueur, depuis `a`, que recouvrent les autres murs raccordés en `a` ; `end` = longueur du mur moins la même chose côté `b`. On arrondit vers l'intérieur au millimètre.
+- Un mur raccordé recouvre la partie où l'une des faces du mur reste dans son emprise (bande de sa demi-épaisseur, du côté où il part). Pour un mur perpendiculaire, c'est sa demi-épaisseur ; en biais, davantage. Un mur dans le prolongement ne recouvre rien. Un mur démoli ne compte pas.
+- Exemple (appartement de test) : `w8` fait 4 000 mm ; en `n2`, le mur extérieur de 200 mm recouvre 100 mm ; en `n8`, `w10` de 100 mm recouvre 50 mm. Partie utilisable : 100 à 3 950 mm.
+- Après tout changement de géométrie (nœud déplacé, épaisseur changée, mur ajouté), les ouvertures qui dépassent glissent vers l'intérieur en se poussant, sans changer d'ordre. Si elles ne tiennent plus, le changement est refusé.
+
 ### Deux états dérivés
 
 - **Existant** : murs `existing` et `demolished`.

@@ -6,7 +6,7 @@ import { formatArea, formatLength, parseLength } from '../core/format'
 import { OPENING_DEFAULTS, addOpening, moveOpening, offsetAlongWall, sideOfWall } from '../core/openings'
 import { computeRooms, freeEnds, wallsOfView } from '../core/rooms'
 import { pointAtDistance, snapPoint } from '../core/snap'
-import { addWall, getNode, moveNode, splitWall, wallLength } from '../core/walls'
+import { addWall, getNode, moveNode, openingRange, splitWall } from '../core/walls'
 import type { Opening, Project, Wall } from '../core/schema'
 import { history, useProjectStore } from '../store/projectStore'
 import { CURRENT_VIEW, useEditorStore } from '../store/editorStore'
@@ -368,10 +368,10 @@ export function PlanView() {
     const wall = visibleWalls.find((w) => w.id === hoverWall)
     if (!wall) return null
     const def = OPENING_DEFAULTS[tool]
-    const length = Math.floor(wallLength(project, wall))
-    if (def.width > length) return null
+    const r = openingRange(project, wall)
+    if (def.width > r.end - r.start) return null
     const center = offsetAlongWall(project, wall.id, cursor)
-    const offset = Math.round(Math.min(Math.max(center - def.width / 2, 0), length - def.width))
+    const offset = Math.round(Math.min(Math.max(center - def.width / 2, r.start), r.end - def.width))
     return { wall, opening: { id: 'ghost', wallId: wall.id, kind: tool, offset, ...def, hinge: 'start', side: sideOfWall(project, wall.id, cursor) } }
   }, [tool, hoverWall, cursor, visibleWalls, project])
 

@@ -177,7 +177,10 @@ export function addWall(p: Project, start: Vec, end: Vec, props: WallProps): Res
     created.push(wall.id)
   }
   if (created.length === 0) return fail('Ce mur existe déjà.')
-  return ok(proj, { wallIds: created, startNodeId: startNode.id, endNodeId: endNode.id })
+  // Un nouveau mur raccordé près d'une ouverture la repousse.
+  const fitted = fitAllOpenings(proj)
+  if (!fitted) return fail('Ce mur couperait une porte ou une fenêtre : déplace-la d’abord.')
+  return ok(fitted, { wallIds: created, startNodeId: startNode.id, endNodeId: endNode.id })
 }
 
 /** Supprime un mur dessiné par erreur, ses ouvertures et les nœuds devenus isolés. Ce n'est pas une démolition. */
@@ -198,20 +201,88 @@ export function deleteWall(p: Project, wallId: string): Result<null> {
 }
 
 /**
- * Après un changement de longueur d'un mur : les ouvertures qui dépassent glissent vers a,
- * en se poussant l'une l'autre. `null` si elles ne tiennent plus.
+ * Longueur, depuis le nœud, que les autres murs raccordés à ce nœud recouvrent sur `w`.
+ * On cherche jusqu'où chaque face de `w` reste dans l'emprise (demi-bande) d'un mur voisin.
+ * Un mur dans le prolongement ne recouvre rien. Les murs démolis ne comptent pas.
  */
-export function fitOpeningsToWall(openings: Opening[], wallId: string, length: number): Opening[] | null {
-  const on = openings.filter((o) => o.wallId === wallId).sort((u, v) => v.offset - u.offset)
-  const moved = new Map<string, Opening>()
-  let limit = Math.floor(length)
-  for (const o of on) {
-    const offset = Math.min(o.offset, limit - o.width)
-    if (offset < 0) return null
-    moved.set(o.id, offset === o.offset ? o : { ...o, offset })
-    limit = offset
+function clearanceAtNode(p: Project, w: Wall, nodeId: string, length: number): number {
+  const node = getNode(p, nodeId)
+  const u = normalize(sub(getNode(p, w.a === nodeId ? w.b : w.a), node))
+  const n = { x: -u.y, y: u.x }
+  let clearance = 0
+  for (const o of wallsAtNode(p, nodeId)) {
+    if (o.id === w.id || !isActive(o)) continue
+    const v = normalize(sub(getNode(p, o.a === nodeId ? o.b : o.a), node))
+    const h2 = o.thickness / 2
+    for (const side of [1, -1]) {
+      // Point de la face : q(s) = s·u + side·(e/2)·n. Contraintes linéaires en s : α·s + β ≥ 0.
+      const off = (side * w.thickness) / 2
+      const cu = v.x * u.y - v.y * u.x
+      const cn = v.x * n.y - v.y * n.x
+      const constraints: [number, number][] = [
+        [-cu, h2 - off * cn], // cross(v, q) ≤ h2
+        [cu, h2 + off * cn], // cross(v, q) ≥ −h2
+        [v.x * u.x + v.y * u.y, off * (v.x * n.x + v.y * n.y)], // devant le nœud, côté du mur voisin
+      ]
+      let lo = -Infinity
+      let hi = Infinity
+      for (const [alpha, beta] of constraints) {
+        if (Math.abs(alpha) < 1e-9) {
+          if (beta < 0) hi = -Infinity
+        } else if (alpha > 0) lo = Math.max(lo, -beta / alpha)
+        else hi = Math.min(hi, -beta / alpha)
+      }
+      if (lo <= hi && hi > clearance) clearance = hi
+    }
   }
-  return openings.map((o) => moved.get(o.id) ?? o)
+  return Math.min(clearance, length)
+}
+
+/**
+ * Partie d'un mur où l'on peut poser une ouverture, en distance depuis le nœud `a` :
+ * la longueur sur l'axe moins ce que recouvrent, à chaque bout, les murs qui s'y raccordent.
+ */
+export function openingRange(p: Project, w: Wall): { start: number; end: number } {
+  const length = wallLength(p, w)
+  return {
+    start: Math.ceil(clearanceAtNode(p, w, w.a, length)),
+    end: Math.floor(length - clearanceAtNode(p, w, w.b, length)),
+  }
+}
+
+/**
+ * Remet les ouvertures d'un mur dans sa partie utilisable : celles qui dépassent glissent vers l'intérieur,
+ * en se poussant l'une l'autre et sans changer d'ordre. `null` si elles ne tiennent plus.
+ */
+export function fitOpeningsToWall(openings: Opening[], wallId: string, range: { start: number; end: number }): Opening[] | null {
+  const on = openings.filter((o) => o.wallId === wallId).sort((u, v) => u.offset - v.offset)
+  const offsets = new Map<string, number>()
+  let lower = range.start
+  for (const o of on) {
+    const offset = Math.max(o.offset, lower)
+    offsets.set(o.id, offset)
+    lower = offset + o.width
+  }
+  let upper = range.end
+  for (const o of [...on].reverse()) {
+    const offset = Math.min(offsets.get(o.id)!, upper - o.width)
+    if (offset < range.start) return null
+    offsets.set(o.id, offset)
+    upper = offset
+  }
+  return openings.map((o) => (offsets.has(o.id) && offsets.get(o.id) !== o.offset ? { ...o, offset: offsets.get(o.id)! } : o))
+}
+
+/** Remet toutes les ouvertures dans leur mur après un changement de géométrie. `null` si l'une ne tient plus. */
+export function fitAllOpenings(p: Project): Project | null {
+  let openings = p.openings
+  for (const w of p.walls) {
+    if (!openings.some((o) => o.wallId === w.id)) continue
+    const fitted = fitOpeningsToWall(openings, w.id, openingRange(p, w))
+    if (!fitted) return null
+    openings = fitted
+  }
+  return openings === p.openings ? p : { ...p, openings }
 }
 
 /**
@@ -223,15 +294,13 @@ export function moveNode(p: Project, nodeId: string, to: Vec): Result<null> {
   if (p.nodes.some((n) => n.id !== nodeId && dist(n, pos) < NODE_TOLERANCE))
     return fail('Ce point est déjà occupé par un autre nœud. Pour relier deux murs, trace un mur jusqu’à ce point.')
   const nodes = p.nodes.map((n) => (n.id === nodeId ? { ...n, ...pos } : n))
-  let next = { ...p, nodes }
-  for (const w of wallsAtNode(next, nodeId)) {
-    const l = wallLength(next, w)
-    if (l < NODE_TOLERANCE) return fail('Un mur ne peut pas avoir une longueur nulle.')
-    const openings = fitOpeningsToWall(next.openings, w.id, l)
-    if (!openings) return fail('Le mur deviendrait plus court que ses portes et fenêtres.')
-    next = { ...next, openings }
-  }
-  return ok(next, null)
+  const next = { ...p, nodes }
+  for (const w of wallsAtNode(next, nodeId))
+    if (wallLength(next, w) < NODE_TOLERANCE) return fail('Un mur ne peut pas avoir une longueur nulle.')
+  // L'angle change aussi aux autres bouts des murs déplacés : on revérifie toutes les ouvertures.
+  const fitted = fitAllOpenings(next)
+  if (!fitted) return fail('Le mur deviendrait plus court que ses portes et fenêtres.')
+  return ok(fitted, null)
 }
 
 /** Change la longueur d'un mur en déplaçant son nœud `b` dans l'axe (docs/INTERFACE.md). */
@@ -250,5 +319,9 @@ export function updateWall(p: Project, wallId: string, patch: Partial<Pick<Wall,
     return fail('L’épaisseur doit être positive.')
   if (patch.height !== undefined && !(Number.isInteger(patch.height) && patch.height > 0))
     return fail('La hauteur doit être positive.')
-  return ok({ ...p, walls: p.walls.map((w) => (w.id === wallId ? { ...w, ...patch } : w)) }, null)
+  const next = { ...p, walls: p.walls.map((w) => (w.id === wallId ? { ...w, ...patch } : w)) }
+  // Un mur plus épais recouvre davantage les murs qui s'y raccordent.
+  const fitted = patch.thickness === undefined ? next : fitAllOpenings(next)
+  if (!fitted) return fail('Avec cette épaisseur, une porte ou une fenêtre voisine ne tiendrait plus dans son mur.')
+  return ok(fitted, null)
 }

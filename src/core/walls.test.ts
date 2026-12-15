@@ -165,9 +165,10 @@ describe('modifier et supprimer', () => {
   })
 
   it('raccourcir un mur fait glisser sa porte pour qu’elle reste dedans', () => {
-    // o2 : 2900 + 830 = 3730 mm ; w8 passe à 3000 mm, la porte recule à 3000 − 830.
+    // o2 : 2900 + 830 = 3730 mm ; w8 passe à 3000 mm et w10 devient en biais : sa face recouvre 36,7 mm
+    // au bout de w8, qui s'arrête à 2963 ; la porte recule à 2963 − 830.
     const { project } = must(setWallLength(loadFixture(), 'w8', 3000))
-    expect(project.openings.find((o) => o.id === 'o2')!.offset).toBe(2170)
+    expect(project.openings.find((o) => o.id === 'o2')!.offset).toBe(2133)
   })
 
   it('refuse de raccourcir un mur sous la largeur de ses ouvertures', () => {

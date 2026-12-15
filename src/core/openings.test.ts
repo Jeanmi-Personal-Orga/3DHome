@@ -4,7 +4,8 @@ import { calibrate, deviation } from './background'
 import { add, dist, normalize, scale, sub } from './geometry'
 import { addOpening, deleteOpening, moveOpening, offsetAlongWall, sideOfWall, updateOpening } from './openings'
 import { parseProject, type Project } from './schema'
-import { getNode, getWall, moveNode, wallLength } from './walls'
+import { addWall, getNode, getWall, moveNode, openingRange, updateWall, wallLength } from './walls'
+import { createEmptyProject } from './schema'
 
 const load = (): Project => {
   const r = parseProject(fixture)
@@ -31,18 +32,19 @@ describe('poser une ouverture', () => {
     expect(o).toMatchObject({ wallId: 'w3', kind: 'window', offset: 1400, width: 1200, sill: 900 })
   })
   it('près d’une extrémité, elle reste dans le mur', () => {
+    // Le mur extérieur w2 (200 mm) recouvre les 100 premiers millimètres de w3.
     const { project, value } = must(addOpening(load(), 'w3', 'door', 50))
-    expect(project.openings.find((x) => x.id === value.openingId)!.offset).toBe(0)
+    expect(project.openings.find((x) => x.id === value.openingId)!.offset).toBe(100)
   })
   it('refuse de chevaucher une autre ouverture', () => {
     expect(addOpening(load(), 'w8', 'door', 3300).ok).toBe(false)
   })
   it('refuse un mur trop court', () => {
-    // w10 fait 3200 mm : une fenêtre passe, mais pas trois portes côte à côte
+    // w10 fait 3200 mm, utilisables de 50 à 3100 : trois portes de 830 passent (50 à 2540), pas une quatrième
     let p = load()
-    p = must(addOpening(p, 'w10', 'door', 415)).project
-    p = must(addOpening(p, 'w10', 'door', 1245)).project
-    p = must(addOpening(p, 'w10', 'door', 2075)).project
+    p = must(addOpening(p, 'w10', 'door', 465)).project
+    p = must(addOpening(p, 'w10', 'door', 1295)).project
+    p = must(addOpening(p, 'w10', 'door', 2125)).project
     expect(addOpening(p, 'w10', 'door', 2900).ok).toBe(false)
   })
   it('trouve le côté et la position le long du mur', () => {
@@ -82,8 +84,8 @@ describe('une porte suit son mur', () => {
   })
   it('glisser une ouverture la garde dans le mur', () => {
     const p = load()
-    expect(must(moveOpening(p, 'o2', 99999)).project.openings.find((o) => o.id === 'o2')!.offset).toBe(4000 - 830)
-    expect(must(moveOpening(p, 'o2', -50)).project.openings.find((o) => o.id === 'o2')!.offset).toBe(0)
+    expect(must(moveOpening(p, 'o2', 99999)).project.openings.find((o) => o.id === 'o2')!.offset).toBe(3950 - 830) // w10 recouvre 50 mm au bout de w8
+    expect(must(moveOpening(p, 'o2', -50)).project.openings.find((o) => o.id === 'o2')!.offset).toBe(100) // mur extérieur : 100 mm
   })
   it('modifier une ouverture vérifie largeur et hauteur', () => {
     const p = load()
@@ -124,5 +126,42 @@ describe('mise à l’échelle du plan de fond', () => {
   })
   it('calcule l’écart avec une cote connue', () => {
     expect(deviation(4080, 4000)).toEqual({ mm: 80, percent: 2 })
+  })
+})
+
+describe('une ouverture s’arrête à la face du mur voisin', () => {
+  const range = (p: Project, id: string) => openingRange(p, getWall(p, id)!)
+  it('murs perpendiculaires : demi-épaisseur du voisin à chaque bout', () => {
+    const p = load()
+    // w8 (4000) : mur extérieur de 200 en n2 → 100 ; w10 de 100 en n8 → 50 ; w9 est dans le prolongement.
+    expect(range(p, 'w8')).toEqual({ start: 100, end: 3950 })
+    // w10 (3200) : w8 et w9 de 100 en n8 → 50 ; mur extérieur de 200 en n4 → 100.
+    expect(range(p, 'w10')).toEqual({ start: 50, end: 3100 })
+    // w6 (5000), de n6 à n7 : w9 de 100 en n6 → 50 ; w7 de 200 en n7 → 100.
+    expect(range(p, 'w6')).toEqual({ start: 50, end: 4900 })
+  })
+  it('mur en biais à 45° : la face intérieure va plus loin', () => {
+    const props = { thickness: 200, height: 2500, status: 'existing', structure: 'unknown' } as const
+    let p = createEmptyProject('t', 'Test', '2026-12-15T10:00:00.000Z')
+    p = must(addWall(p, { x: 0, y: 0 }, { x: 4000, y: 0 }, props)).project
+    p = must(addWall(p, { x: 0, y: 0 }, { x: 2000, y: 2000 }, props)).project
+    // Face y = 100 du premier mur ; face basse du mur à 45° : x − y = 100·√2. Elles se coupent en x = 100 + 141,42.
+    expect(range(p, p.walls[0]!.id)).toEqual({ start: 242, end: 4000 })
+  })
+  it('un voisin plus épais repousse la porte', () => {
+    // w10 passe à 600 : il recouvre 300 sur w8, qui s'arrête à 3700 ; o2 (830) recule de 2900 à 2870.
+    const { project } = must(updateWall(load(), 'w10', { thickness: 600 }))
+    expect(project.openings.find((o) => o.id === 'o2')!.offset).toBe(2870)
+  })
+  it('un mur ajouté près d’une porte la repousse', () => {
+    // Mur de 200 raccordé à w8 en y = 3800 : w8 s'arrête à 3800 − 100 = 3700 ; o2 recule à 2870.
+    const props = { thickness: 200, height: 2500, status: 'new', structure: 'non-bearing' } as const
+    const { project } = must(addWall(load(), { x: 5000, y: 3800 }, { x: 3000, y: 3800 }, props))
+    expect(project.openings.find((o) => o.id === 'o2')!.offset).toBe(2870)
+  })
+  it('un mur démoli ne compte pas', () => {
+    const p = load()
+    const q = { ...p, walls: p.walls.map((w) => (w.id === 'w10' ? { ...w, status: 'demolished' as const } : w)) }
+    expect(range(q, 'w8')).toEqual({ start: 100, end: 4000 })
   })
 })
