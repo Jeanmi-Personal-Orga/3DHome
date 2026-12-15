@@ -6,13 +6,13 @@ Une étape à la fois. Chacune laisse une application qui fonctionne. Cocher une
 
 Mise en place du projet, schéma, serveur local, sauvegarde, tracé des murs en 2D, annuler/rétablir.
 
-- [ ] `npm install` puis `npm run dev` suffisent pour démarrer
-- [ ] Le fichier de test s'ouvre et s'affiche correctement
-- [ ] Je trace une pièce de 4 × 3 m en tapant les longueurs
-- [ ] Un mur qui en touche un autre crée un nœud commun
-- [ ] Couper un mur conserve ses propriétés et replace ses ouvertures (test unitaire)
-- [ ] Après rechargement, le dessin est intact
-- [ ] Le serveur n'est pas joignable depuis un autre appareil du réseau
+- [x] `npm install` puis `npm run dev` suffisent pour démarrer
+- [x] Le fichier de test s'ouvre et s'affiche correctement
+- [x] Je trace une pièce de 4 × 3 m en tapant les longueurs
+- [x] Un mur qui en touche un autre crée un nœud commun
+- [x] Couper un mur conserve ses propriétés et replace ses ouvertures (test unitaire)
+- [x] Après rechargement, le dessin est intact
+- [x] Le serveur n'est pas joignable depuis un autre appareil du réseau
 
 ## Étape 2 : Plan complet
 
