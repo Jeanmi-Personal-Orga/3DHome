@@ -134,3 +134,13 @@ p { margin: 0; }
 .wall-shape.selected { fill: var(--accent); stroke: var(--accent); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .banner-error { background: #fef3f2; border: 1px solid var(--error); color: var(--error); border-radius: var(--radius); padding: var(--s-md); }
+.room-shape { fill: transparent; }
+.room-shape:hover { fill: rgba(47, 93, 80, 0.06); }
+.room-shape.selected { fill: rgba(47, 93, 80, 0.12); }
+.panel-section { display: flex; flex-direction: column; gap: var(--s-md); }
+.panel-section + .panel-section { border-top: 1px solid var(--border); padding-top: var(--s-md); }
+.check { display: flex; gap: var(--s-sm); align-items: center; font-size: 16px; min-height: 44px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.range { width: 100%; accent-color: var(--accent); height: 44px; }
+.tools-sep { height: 1px; background: var(--border); margin: var(--s-sm) 0; }
+.callout { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-md); font-size: 14px; color: var(--text-2); }

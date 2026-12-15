@@ -164,8 +164,14 @@ describe('modifier et supprimer', () => {
     expect(wallLength(p, p.walls[1]!)).toBeCloseTo(Math.hypot(1000, 3000), 6)
   })
 
-  it('refuse de raccourcir un mur sous ses ouvertures', () => {
-    expect(setWallLength(loadFixture(), 'w8', 3000).ok).toBe(false)
+  it('raccourcir un mur fait glisser sa porte pour qu’elle reste dedans', () => {
+    // o2 : 2900 + 830 = 3730 mm ; w8 passe à 3000 mm, la porte recule à 3000 − 830.
+    const { project } = must(setWallLength(loadFixture(), 'w8', 3000))
+    expect(project.openings.find((o) => o.id === 'o2')!.offset).toBe(2170)
+  })
+
+  it('refuse de raccourcir un mur sous la largeur de ses ouvertures', () => {
+    expect(setWallLength(loadFixture(), 'w8', 800).ok).toBe(false)
   })
 
   it('refuse de déplacer un nœud sur l’autre extrémité', () => {

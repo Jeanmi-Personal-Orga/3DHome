@@ -12,7 +12,10 @@ type End = { wall: Wall; dir: Vec; half: number; angle: number }
 type Corners = { left: Vec; right: Vec }
 
 export type WallOutlines = {
-  /** Polygone de chaque mur, dans l'ordre : coin droit en a, coin gauche en b, b, coin droit en b, coin gauche en a, a. */
+  /**
+   * Polygone de chaque mur : coin droit en a, coin gauche en b, coin droit en b, coin gauche en a.
+   * Les murs et les bouche-trous ne se chevauchent pas : la somme de leurs aires est l'emprise totale.
+   */
   walls: Map<string, Vec[]>
   /** Petits polygones qui comblent le centre des jonctions de trois murs ou plus. */
   hubs: Vec[][]
@@ -72,10 +75,8 @@ export function computeOutlines(p: Project, include: (w: Wall) => boolean): Wall
   for (const w of walls) {
     const ca = corners.get(`${w.id}@${w.a}`)
     const cb = corners.get(`${w.id}@${w.b}`)
-    const a = pos.get(w.a)
-    const b = pos.get(w.b)
-    if (!ca || !cb || !a || !b) continue
-    out.set(w.id, [ca.right, cb.left, b, cb.right, ca.left, a])
+    if (!ca || !cb) continue
+    out.set(w.id, [ca.right, cb.left, cb.right, ca.left])
   }
   return { walls: out, hubs }
 }

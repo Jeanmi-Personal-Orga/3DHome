@@ -4,7 +4,7 @@
  */
 import { dist, projectOnSegment, roundVec, segmentIntersection, sub, add, scale, normalize, type Vec } from './geometry'
 import { nextId } from './ids'
-import type { Node, Project, Wall, WallStatus, WallStructure } from './schema'
+import type { Node, Opening, Project, Wall, WallStatus, WallStructure } from './schema'
 
 /** Deux points à moins de cette distance (mm) sont le même nœud. */
 export const NODE_TOLERANCE = 1
@@ -197,18 +197,39 @@ export function deleteWall(p: Project, wallId: string): Result<null> {
   )
 }
 
-/** Déplace un nœud ; les murs reliés suivent. Refuse un mur de longueur nulle ou trop court pour ses ouvertures. */
+/**
+ * Après un changement de longueur d'un mur : les ouvertures qui dépassent glissent vers a,
+ * en se poussant l'une l'autre. `null` si elles ne tiennent plus.
+ */
+export function fitOpeningsToWall(openings: Opening[], wallId: string, length: number): Opening[] | null {
+  const on = openings.filter((o) => o.wallId === wallId).sort((u, v) => v.offset - u.offset)
+  const moved = new Map<string, Opening>()
+  let limit = Math.floor(length)
+  for (const o of on) {
+    const offset = Math.min(o.offset, limit - o.width)
+    if (offset < 0) return null
+    moved.set(o.id, offset === o.offset ? o : { ...o, offset })
+    limit = offset
+  }
+  return openings.map((o) => moved.get(o.id) ?? o)
+}
+
+/**
+ * Déplace un nœud ; les murs reliés suivent, avec leurs ouvertures (repérées depuis le nœud a).
+ * Une ouverture qui dépasserait glisse pour rester dans le mur ; refus si le mur devient trop court.
+ */
 export function moveNode(p: Project, nodeId: string, to: Vec): Result<null> {
   const pos = roundVec(to)
   if (p.nodes.some((n) => n.id !== nodeId && dist(n, pos) < NODE_TOLERANCE))
     return fail('Ce point est déjà occupé par un autre nœud. Pour relier deux murs, trace un mur jusqu’à ce point.')
   const nodes = p.nodes.map((n) => (n.id === nodeId ? { ...n, ...pos } : n))
-  const next = { ...p, nodes }
+  let next = { ...p, nodes }
   for (const w of wallsAtNode(next, nodeId)) {
     const l = wallLength(next, w)
     if (l < NODE_TOLERANCE) return fail('Un mur ne peut pas avoir une longueur nulle.')
-    const need = Math.max(0, ...next.openings.filter((o) => o.wallId === w.id).map((o) => o.offset + o.width))
-    if (need > l) return fail('Le mur deviendrait plus court que ses portes et fenêtres.')
+    const openings = fitOpeningsToWall(next.openings, w.id, l)
+    if (!openings) return fail('Le mur deviendrait plus court que ses portes et fenêtres.')
+    next = { ...next, openings }
   }
   return ok(next, null)
 }

@@ -4,7 +4,7 @@ import { signedArea } from './geometry'
 import { computeOutlines } from './outline'
 import { parseProject, createEmptyProject } from './schema'
 import { addWall } from './walls'
-import { formatLength, parseLength, lengthToInput } from './format'
+import { formatArea, formatLength, parseLength, lengthToInput } from './format'
 import { pointAtDistance, snapDirection, snapPoint } from './snap'
 
 const project = (() => {
@@ -95,6 +95,10 @@ describe('formats', () => {
     expect(parseLength('2,05m', 'cm')).toBe(2050)
     expect(parseLength('abc', 'm')).toBeNull()
     expect(parseLength('0', 'm')).toBeNull()
+  })
+  it('affiche une surface', () => {
+    expect(formatArea(12_345_000)).toBe('12,35 m²')
+    expect(formatArea(47_095_000)).toBe('47,10 m²')
   })
   it('prépare une valeur de champ', () => {
     expect(lengthToInput(2500, 'm')).toBe('2,5')

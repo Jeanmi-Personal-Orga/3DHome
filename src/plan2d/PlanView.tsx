@@ -2,17 +2,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { add, cross, dist, leftNormal, normalize, projectOnSegment, scale, sub, type Vec } from '../core/geometry'
 import { computeOutlines } from '../core/outline'
-import { formatLength, parseLength } from '../core/format'
+import { formatArea, formatLength, parseLength } from '../core/format'
+import { OPENING_DEFAULTS, addOpening, moveOpening, offsetAlongWall, sideOfWall } from '../core/openings'
+import { computeRooms, freeEnds, wallsOfView } from '../core/rooms'
 import { pointAtDistance, snapPoint } from '../core/snap'
-import { addWall, getNode, moveNode, splitWall } from '../core/walls'
+import { addWall, getNode, moveNode, splitWall, wallLength } from '../core/walls'
 import type { Opening, Project, Wall } from '../core/schema'
 import { history, useProjectStore } from '../store/projectStore'
-import { useEditorStore } from '../store/editorStore'
+import { CURRENT_VIEW, useEditorStore } from '../store/editorStore'
+import { useImageSize } from './useImageSize'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
 const SNAP_PX = 10
 const MIN_SCALE = 0.005
 const MAX_SCALE = 2
+const PLAN_BG = '#fbfbfa'
 
 const isTyping = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null
@@ -21,10 +25,15 @@ const isTyping = (e: KeyboardEvent) => {
 
 const toPath = (poly: Vec[]) => poly.map((v, i) => `${i ? 'L' : 'M'}${v.x} ${v.y}`).join(' ') + ' Z'
 
-function fitView(p: Project, w: number, h: number): View {
-  if (p.nodes.length === 0 || w === 0 || h === 0) return { scale: 0.08, ox: w / 2, oy: h / 2 }
-  const xs = p.nodes.map((n) => n.x)
-  const ys = p.nodes.map((n) => n.y)
+function fitView(p: Project, w: number, h: number, image: { w: number; h: number } | null): View {
+  const pts: Vec[] = p.nodes.map((n) => ({ x: n.x, y: n.y }))
+  if (p.background && image) {
+    const bg = p.background
+    pts.push({ x: bg.x, y: bg.y }, { x: bg.x + image.w * bg.mmPerPixel, y: bg.y + image.h * bg.mmPerPixel })
+  }
+  if (pts.length === 0 || w === 0 || h === 0) return { scale: 0.08, ox: w / 2, oy: h / 2 }
+  const xs = pts.map((n) => n.x)
+  const ys = pts.map((n) => n.y)
   const minX = Math.min(...xs) - 500
   const maxX = Math.max(...xs) + 500
   const minY = Math.min(...ys) - 500
@@ -33,6 +42,11 @@ function fitView(p: Project, w: number, h: number): View {
   return { scale: s, ox: w / 2 - ((minX + maxX) / 2) * s, oy: h / 2 - ((minY + maxY) / 2) * s }
 }
 
+type Drag =
+  | { kind: 'node'; nodeId: string; end: () => void }
+  | { kind: 'opening'; id: string; grab: number; end: () => void }
+  | { kind: 'background'; from: Vec; start: Vec; end: () => void }
+
 export function PlanView() {
   const project = useProjectStore((s) => s.project)!
   const apply = useProjectStore((s) => s.apply)
@@ -40,8 +54,10 @@ export function PlanView() {
   const selection = useEditorStore((s) => s.selection)
   const draftFrom = useEditorStore((s) => s.draftFrom)
   const typed = useEditorStore((s) => s.typed)
+  const measure = useEditorStore((s) => s.measure)
+  const calibration = useEditorStore((s) => s.calibration)
   const message = useEditorStore((s) => s.message)
-  const { select, setDraft, setTyped, notify, clearMessage } = useEditorStore.getState()
+  const { select, setDraft, setTyped, notify, clearMessage, setMeasure, setCalibration } = useEditorStore.getState()
 
   const wrapRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
@@ -53,10 +69,13 @@ export function PlanView() {
   const [spaceDown, setSpaceDown] = useState(false)
   const [panning, setPanning] = useState(false)
   const panRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
-  const dragRef = useRef<{ nodeId: string; end: () => void } | null>(null)
-  const chainStartRef = useRef<Vec | null>(null)
+  const dragRef = useRef<Drag | null>(null)
 
-  // Taille de la zone, puis cadrage initial sur le plan.
+  const bg = project.background
+  const imageUrl = bg ? `/api/images/${bg.imageId}` : null
+  const imageSize = useImageSize(imageUrl)
+
+  // Taille de la zone, puis cadrage initial sur le plan (après chargement de l'image de fond).
   useEffect(() => {
     const el = wrapRef.current
     if (!el) return
@@ -67,8 +86,15 @@ export function PlanView() {
     return () => ro.disconnect()
   }, [])
   useEffect(() => {
-    if (!view && size.w > 0) setView(fitView(project, size.w, size.h))
-  }, [size, view, project])
+    if (!view && size.w > 0 && (!bg || imageSize)) setView(fitView(project, size.w, size.h, imageSize))
+  }, [size, view, project, bg, imageSize])
+  // Nouvelle image de fond : on recadre pour la voir en entier.
+  const fittedImage = useRef(bg?.imageId ?? null)
+  useEffect(() => {
+    if (!bg || !imageSize || fittedImage.current === bg.imageId) return
+    fittedImage.current = bg.imageId
+    setView(fitView(project, size.w, size.h, imageSize))
+  }, [bg, imageSize, project, size])
 
   const v = view ?? { scale: 0.08, ox: 0, oy: 0 }
   const tolerance = SNAP_PX / v.scale
@@ -81,25 +107,32 @@ export function PlanView() {
     [v.ox, v.oy, v.scale],
   )
 
-  const visibleWalls = useMemo(() => project.walls.filter((w) => w.status !== 'demolished'), [project.walls])
-  const outlines = useMemo(() => computeOutlines(project, (w) => w.status !== 'demolished'), [project])
+  const visibleWalls = useMemo(() => wallsOfView(project, CURRENT_VIEW), [project])
+  const outlines = useMemo(() => {
+    const ids = new Set(visibleWalls.map((w) => w.id))
+    return computeOutlines(project, (w) => ids.has(w.id))
+  }, [project, visibleWalls])
+  const rooms = useMemo(() => computeRooms(project, CURRENT_VIEW), [project])
+  const looseEnd = useMemo(() => freeEnds(project, CURRENT_VIEW).find((e) => Number.isFinite(e.gap)) ?? null, [project])
 
-  // Point visé par l'outil Mur, avec accrochage ou longueur tapée.
+  // Point visé par les outils Mur et Mesurer, avec accrochage.
+  const snapFrom = tool === 'wall' ? draftFrom : tool === 'measure' && measure.length === 1 ? measure[0]! : null
   const snap = useMemo(() => {
-    if (tool !== 'wall' || !cursor) return null
-    return snapPoint(project, cursor, { from: draftFrom ?? undefined, tolerance, disabled: alt })
-  }, [tool, cursor, project, draftFrom, tolerance, alt])
+    if ((tool !== 'wall' && tool !== 'measure') || !cursor) return null
+    return snapPoint(project, cursor, { from: snapFrom ?? undefined, tolerance, disabled: alt })
+  }, [tool, cursor, project, snapFrom, tolerance, alt])
   const typedLength = typed ? parseLength(typed, project.settings.displayUnit) : null
   const target: Vec | null =
-    draftFrom && cursor && typedLength ? pointAtDistance(draftFrom, cursor, typedLength, !alt) : (snap?.point ?? null)
+    tool === 'wall' && draftFrom && cursor && typedLength ? pointAtDistance(draftFrom, cursor, typedLength, !alt) : (snap?.point ?? null)
 
   const commitPoint = useCallback(
     (pt: Vec) => {
       if (!draftFrom) {
-        chainStartRef.current = pt
         setDraft(pt)
         return
       }
+      // Rejoindre un mur ou un nœud déjà dessiné (fermer une pièce, finir une cloison) termine le tracé.
+      const joinsExisting = snapPoint(project, pt, { tolerance: 1 }).kind !== 'free'
       const r = apply((p) =>
         addWall(p, draftFrom, pt, {
           thickness: useEditorStore.getState().newWallThickness,
@@ -112,14 +145,9 @@ export function PlanView() {
         if (dist(draftFrom, pt) >= 1) notify(r.reason)
         return
       }
-      // Revenir au point de départ ferme la pièce et termine le tracé.
-      const start = chainStartRef.current
-      if (start && dist(start, pt) < 1) {
-        setDraft(null)
-        chainStartRef.current = null
-      } else setDraft(pt)
+      setDraft(joinsExisting ? null : pt)
     },
-    [draftFrom, apply, setDraft, notify],
+    [draftFrom, apply, setDraft, notify, project],
   )
 
   // Clavier propre au plan : longueur tapée, Entrée, Échap, espace (déplacer la vue), Alt.
@@ -152,10 +180,10 @@ export function PlanView() {
       }
       if (e.key === 'Escape') {
         if (st.typed) setTyped('')
-        else if (st.draftFrom) {
-          setDraft(null)
-          chainStartRef.current = null
-        } else select(null)
+        else if (st.draftFrom) setDraft(null)
+        else if (st.measure.length) setMeasure([])
+        else if (st.calibration.length) setCalibration([])
+        else select(null)
       }
     }
     const up = (e: KeyboardEvent) => {
@@ -168,7 +196,7 @@ export function PlanView() {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [target, commitPoint, setTyped, setDraft, select])
+  }, [target, commitPoint, setTyped, setDraft, select, setMeasure, setCalibration])
 
   // Molette : zoom autour du curseur (écouteur non passif pour bloquer le défilement de la page).
   useEffect(() => {
@@ -196,8 +224,7 @@ export function PlanView() {
     return () => clearTimeout(t)
   }, [message, clearMessage])
 
-  const wallAt = (e: ReactPointerEvent) => (e.target as Element).closest('[data-wall-id]')?.getAttribute('data-wall-id') ?? null
-  const nodeAt = (e: ReactPointerEvent) => (e.target as Element).closest('[data-node-id]')?.getAttribute('data-node-id') ?? null
+  const attr = (e: ReactPointerEvent, name: string) => (e.target as Element).closest(`[${name}]`)?.getAttribute(name) ?? null
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     const pt = toMm(e.clientX, e.clientY)
@@ -210,28 +237,72 @@ export function PlanView() {
       return
     }
     if (e.button !== 0) return
-    if (tool === 'wall') {
-      const p = target ?? snapPoint(project, pt, { from: draftFrom ?? undefined, tolerance, disabled: e.altKey }).point
-      commitPoint(p)
-      return
+    const capture = () => svgRef.current!.setPointerCapture(e.pointerId)
+
+    switch (tool) {
+      case 'wall': {
+        // Le point vient du clic lui-même, pas de la dernière position affichée (qui peut avoir un temps de retard).
+        const p =
+          draftFrom && typedLength
+            ? pointAtDistance(draftFrom, pt, typedLength, !e.altKey)
+            : snapPoint(project, pt, { from: draftFrom ?? undefined, tolerance, disabled: e.altKey }).point
+        commitPoint(p)
+        return
+      }
+      case 'measure': {
+        const p = snapPoint(project, pt, { from: measure.length === 1 ? measure[0] : undefined, tolerance, disabled: e.altKey }).point
+        setMeasure(measure.length === 1 ? [measure[0]!, p] : [p])
+        return
+      }
+      case 'calibrate': {
+        if (!bg) return notify('Importe d’abord une image de plan.')
+        setCalibration(calibration.length === 1 ? [calibration[0]!, pt] : [pt])
+        return
+      }
+      case 'door':
+      case 'window': {
+        const wallId = attr(e, 'data-wall-id')
+        if (!wallId) return notify('Clique sur un mur pour y poser une ' + (tool === 'door' ? 'porte.' : 'fenêtre.'))
+        const r = apply((p) => addOpening(p, wallId, tool, offsetAlongWall(p, wallId, pt), sideOfWall(p, wallId, pt)))
+        if (!r.ok) notify(r.reason)
+        else select({ kind: 'opening', id: r.value.openingId })
+        return
+      }
+      case 'split': {
+        const wallId = attr(e, 'data-wall-id')
+        if (!wallId) return
+        const r = apply((p) => splitWall(p, wallId, pt))
+        if (!r.ok) notify(r.reason)
+        else select({ kind: 'wall', id: wallId })
+        return
+      }
+      case 'select': {
+        const nodeId = attr(e, 'data-node-id')
+        if (nodeId) {
+          dragRef.current = { kind: 'node', nodeId, end: history.beginGesture().end }
+          capture()
+          return
+        }
+        const openingId = attr(e, 'data-opening-id')
+        if (openingId) {
+          const o = project.openings.find((x) => x.id === openingId)!
+          select({ kind: 'opening', id: openingId })
+          dragRef.current = { kind: 'opening', id: openingId, grab: offsetAlongWall(project, o.wallId, pt) - o.offset, end: history.beginGesture().end }
+          capture()
+          return
+        }
+        const wallId = attr(e, 'data-wall-id')
+        if (wallId) return select({ kind: 'wall', id: wallId })
+        const roomKey = attr(e, 'data-room-key')
+        if (bg && !bg.locked && attr(e, 'data-background')) {
+          dragRef.current = { kind: 'background', from: pt, start: { x: bg.x, y: bg.y }, end: history.beginGesture().end }
+          capture()
+          select(null)
+          return
+        }
+        select(roomKey ? { kind: 'room', key: roomKey, at: pt } : null)
+      }
     }
-    if (tool === 'split') {
-      const wallId = wallAt(e)
-      if (!wallId) return
-      const r = apply((p) => splitWall(p, wallId, pt))
-      if (!r.ok) notify(r.reason)
-      else select({ kind: 'wall', id: wallId })
-      return
-    }
-    // Sélection
-    const nodeId = nodeAt(e)
-    if (nodeId) {
-      dragRef.current = { nodeId, end: history.beginGesture().end }
-      svgRef.current!.setPointerCapture(e.pointerId)
-      return
-    }
-    const wallId = wallAt(e)
-    select(wallId ? { kind: 'wall', id: wallId } : null)
   }
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -243,10 +314,21 @@ export function PlanView() {
     const pt = toMm(e.clientX, e.clientY)
     setCursor(pt)
     if (e.altKey !== alt) setAlt(e.altKey)
-    if (dragRef.current) {
-      const s = snapPoint(project, pt, { tolerance, disabled: e.altKey, ignoreNodeId: dragRef.current.nodeId })
-      // Pendant le glisser, un refus (nœud occupé, mur trop court) laisse simplement le nœud en place.
-      apply((p) => moveNode(p, dragRef.current!.nodeId, s.point))
+    const d = dragRef.current
+    if (!d) return
+    // Pendant un glisser, un refus (nœud occupé, mur trop court…) laisse simplement l'élément en place.
+    if (d.kind === 'node') {
+      const s = snapPoint(project, pt, { tolerance, disabled: e.altKey, ignoreNodeId: d.nodeId })
+      apply((p) => moveNode(p, d.nodeId, s.point))
+    } else if (d.kind === 'opening') {
+      apply((p) => {
+        const o = p.openings.find((x) => x.id === d.id)!
+        return moveOpening(p, d.id, offsetAlongWall(p, o.wallId, pt) - d.grab)
+      })
+    } else {
+      const x = d.start.x + pt.x - d.from.x
+      const y = d.start.y + pt.y - d.from.y
+      apply((p) => ({ ok: true, project: { ...p, background: p.background && { ...p.background, x, y } }, value: null }))
     }
   }
 
@@ -263,10 +345,7 @@ export function PlanView() {
   }
 
   const onDoubleClick = () => {
-    if (tool === 'wall') {
-      setDraft(null)
-      chainStartRef.current = null
-    }
+    if (tool === 'wall') setDraft(null)
   }
 
   const zoomBy = (k: number) =>
@@ -280,12 +359,21 @@ export function PlanView() {
 
   const selectedWall = selection?.kind === 'wall' ? project.walls.find((w) => w.id === selection.id) : undefined
   const px = (n: number) => n / v.scale // taille écran → mm
-  const visible = {
-    x: -v.ox / v.scale,
-    y: -v.oy / v.scale,
-    w: size.w / v.scale,
-    h: size.h / v.scale,
-  }
+  const visible = { x: -v.ox / v.scale, y: -v.oy / v.scale, w: size.w / v.scale, h: size.h / v.scale }
+  const unit = project.settings.displayUnit
+
+  // Aperçu de l'ouverture sous le curseur, pour les outils Porte et Fenêtre.
+  const ghost = useMemo((): { wall: Wall; opening: Opening } | null => {
+    if ((tool !== 'door' && tool !== 'window') || !hoverWall || !cursor) return null
+    const wall = visibleWalls.find((w) => w.id === hoverWall)
+    if (!wall) return null
+    const def = OPENING_DEFAULTS[tool]
+    const length = Math.floor(wallLength(project, wall))
+    if (def.width > length) return null
+    const center = offsetAlongWall(project, wall.id, cursor)
+    const offset = Math.round(Math.min(Math.max(center - def.width / 2, 0), length - def.width))
+    return { wall, opening: { id: 'ghost', wallId: wall.id, kind: tool, offset, ...def, hinge: 'start', side: sideOfWall(project, wall.id, cursor) } }
+  }, [tool, hoverWall, cursor, visibleWalls, project])
 
   // Repère d'accroche pour l'outil Couper.
   const splitMarker = useMemo(() => {
@@ -296,20 +384,19 @@ export function PlanView() {
     const b = getNode(project, w.b)
     const pr = projectOnSegment(cursor, a, b)
     const n = leftNormal(normalize(sub(b, a)))
-    const h = w.thickness / 2 + px(6)
+    const h = w.thickness / 2 + 6 / v.scale
     return { p1: add(pr.point, scale(n, h)), p2: add(pr.point, scale(n, -h)) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool, hoverWall, cursor, project, v.scale])
 
   const typedScreen =
     draftFrom && cursor && tool === 'wall' && typed ? { left: cursor.x * v.scale + v.ox + 16, top: cursor.y * v.scale + v.oy + 16 } : null
 
+  const measureEnd = measure.length === 2 ? measure[1]! : measure.length === 1 && tool === 'measure' ? (snap?.point ?? null) : null
+  const calibEnd = calibration.length === 2 ? calibration[1]! : calibration.length === 1 && tool === 'calibrate' ? cursor : null
+  const roomsInteractive = tool === 'select'
+
   return (
-    <div
-      ref={wrapRef}
-      className={`plan tool-${tool}${panning || spaceDown ? ' panning' : ''}`}
-      data-testid="plan"
-    >
+    <div ref={wrapRef} className={`plan tool-${tool}${panning || spaceDown ? ' panning' : ''}`} data-testid="plan">
       <svg
         ref={svgRef}
         role="application"
@@ -329,6 +416,37 @@ export function PlanView() {
         <g transform={`translate(${v.ox} ${v.oy}) scale(${v.scale})`}>
           <rect x={visible.x} y={visible.y} width={visible.w} height={visible.h} fill="url(#grid-1m)" />
 
+          {/* Plan importé en fond */}
+          {bg && imageUrl && imageSize && (
+            <image
+              href={imageUrl}
+              x={bg.x}
+              y={bg.y}
+              width={imageSize.w * bg.mmPerPixel}
+              height={imageSize.h * bg.mmPerPixel}
+              opacity={bg.opacity}
+              preserveAspectRatio="none"
+              data-background={bg.locked ? undefined : 'true'}
+              data-testid="background-image"
+              style={{ cursor: !bg.locked && tool === 'select' ? 'move' : undefined }}
+              pointerEvents={bg.locked ? 'none' : 'auto'}
+            />
+          )}
+
+          {/* Pièces */}
+          <g>
+            {rooms.map((r) => (
+              <path
+                key={r.key}
+                d={toPath(r.polygon)}
+                data-room-key={r.key}
+                data-testid="room"
+                className={`room-shape${selection?.kind === 'room' && selection.key === r.key ? ' selected' : ''}`}
+                pointerEvents={roomsInteractive ? 'auto' : 'none'}
+              />
+            ))}
+          </g>
+
           {/* Murs */}
           <g>
             {outlines.hubs.map((h, i) => (
@@ -337,7 +455,7 @@ export function PlanView() {
             {visibleWalls.map((w) => {
               const poly = outlines.walls.get(w.id)
               if (!poly) return null
-              const cls = `wall-shape${selectedWall?.id === w.id ? ' selected' : hoverWall === w.id && tool !== 'wall' ? ' hover' : ''}`
+              const cls = `wall-shape${selectedWall?.id === w.id ? ' selected' : hoverWall === w.id && tool !== 'wall' && tool !== 'measure' && tool !== 'calibrate' ? ' hover' : ''}`
               return (
                 <path
                   key={w.id}
@@ -353,17 +471,46 @@ export function PlanView() {
           </g>
 
           {/* Portes et fenêtres */}
-          <g pointerEvents="none">
+          <g pointerEvents={tool === 'select' ? 'auto' : 'none'}>
             {project.openings.map((o) => {
               const w = visibleWalls.find((x) => x.id === o.wallId)
-              return w ? <OpeningShape key={o.id} project={project} wall={w} opening={o} /> : null
+              return w ? (
+                <OpeningShape key={o.id} project={project} wall={w} opening={o} selected={selection?.kind === 'opening' && selection.id === o.id} />
+              ) : null
             })}
+            {ghost && <OpeningShape project={project} wall={ghost.wall} opening={ghost.opening} ghost />}
           </g>
 
+          {/* Noms et surfaces */}
+          <g pointerEvents="none">
+            {rooms.map((r) => (
+              <g key={r.key} data-testid="room-label">
+                <Label at={{ x: r.anchor.x, y: r.anchor.y - px(4) }} size={px(14)} weight={600} muted={!r.label}>
+                  {r.label?.name ?? 'Pièce sans nom'}
+                </Label>
+                <Label at={{ x: r.anchor.x, y: r.anchor.y + px(14) }} size={px(13)}>
+                  {formatArea(r.area)}
+                </Label>
+              </g>
+            ))}
+          </g>
+
+          {/* Extrémité libre la plus proche d'un autre mur : pièce sans doute pas fermée */}
+          {looseEnd && !draftFrom && (() => {
+            const n = getNode(project, looseEnd.nodeId)
+            return (
+              <g pointerEvents="none" data-testid="loose-end">
+                <title>Extrémité libre, à {formatLength(Math.round(looseEnd.gap), unit)} d’un autre mur</title>
+                <circle cx={n.x} cy={n.y} r={px(9)} fill="#fff" stroke="#b54708" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                <text x={n.x} y={n.y + px(4.5)} fontSize={px(13)} textAnchor="middle" fontWeight={700} fill="#b54708">
+                  !
+                </text>
+              </g>
+            )
+          })()}
+
           {/* Mur sélectionné : poignées et structure inconnue */}
-          {selectedWall && tool === 'select' && (
-            <SelectedWallMarks project={project} wall={selectedWall} px={px} />
-          )}
+          {selectedWall && tool === 'select' && <SelectedWallMarks project={project} wall={selectedWall} px={px} />}
 
           {/* Repère de coupe */}
           {splitMarker && (
@@ -379,10 +526,25 @@ export function PlanView() {
             />
           )}
 
+          {/* Mesure : rien n'est enregistré */}
+          {measure.length > 0 && measureEnd && (
+            <Dimension from={measure[0]!} to={measureEnd} px={px} color="#7a2e0e" testId="measure" text={formatLength(Math.round(dist(measure[0]!, measureEnd)), unit)} />
+          )}
+
+          {/* Mise à l'échelle */}
+          {calibration.length > 0 && (
+            <g pointerEvents="none" data-testid="calibration">
+              {calibEnd && <Dimension from={calibration[0]!} to={calibEnd} px={px} color="var(--accent)" />}
+              {calibration.map((c, i) => (
+                <circle key={i} cx={c.x} cy={c.y} r={px(5)} fill="var(--accent)" />
+              ))}
+            </g>
+          )}
+
           {/* Tracé en cours */}
-          {tool === 'wall' && target && (
+          {(tool === 'wall' || (tool === 'measure' && measure.length !== 1)) && target && (
             <g pointerEvents="none">
-              {draftFrom && (
+              {tool === 'wall' && draftFrom && (
                 <>
                   <line
                     x1={draftFrom.x}
@@ -405,46 +567,49 @@ export function PlanView() {
                   />
                   {dist(draftFrom, target) > 0 && (
                     <Label at={add(scale(add(draftFrom, target), 0.5), { x: 0, y: -px(14) })} size={px(13)}>
-                      {formatLength(Math.round(dist(draftFrom, target)), project.settings.displayUnit)}
+                      {formatLength(Math.round(dist(draftFrom, target)), unit)}
                     </Label>
                   )}
                 </>
               )}
-              {snap?.kind === 'node' ? (
-                <circle cx={target.x} cy={target.y} r={px(7)} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-              ) : snap?.kind === 'wall' ? (
-                <rect x={target.x - px(5)} y={target.y - px(5)} width={px(10)} height={px(10)} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-              ) : (
-                <circle cx={target.x} cy={target.y} r={px(3)} fill="var(--accent)" />
-              )}
+              <SnapMark kind={snap?.kind} at={target} px={px} />
             </g>
           )}
+          {tool === 'measure' && measure.length === 1 && snap && <SnapMark kind={snap.kind} at={snap.point} px={px} />}
         </g>
       </svg>
 
       {typedScreen && (
         <div className="typed" style={typedScreen} data-testid="typed-length">
-          {typed} {project.settings.displayUnit}
+          {typed} {unit}
         </div>
       )}
 
       <div className="zoom">
-        <button className="btn" type="button" onClick={() => zoomBy(1.25)} aria-label="Zoomer">+</button>
-        <button className="btn" type="button" onClick={() => zoomBy(0.8)} aria-label="Dézoomer">−</button>
-        <button className="btn" type="button" onClick={() => setView(fitView(project, size.w, size.h))} aria-label="Recentrer le plan">⤢</button>
+        <button className="btn" type="button" onClick={() => zoomBy(1.25)} aria-label="Zoomer">
+          +
+        </button>
+        <button className="btn" type="button" onClick={() => zoomBy(0.8)} aria-label="Dézoomer">
+          −
+        </button>
+        <button className="btn" type="button" onClick={() => setView(fitView(project, size.w, size.h, imageSize))} aria-label="Recentrer le plan">
+          ⤢
+        </button>
       </div>
 
-      {project.walls.length === 0 && !draftFrom && (
+      {project.walls.length === 0 && !draftFrom && !bg && (
         <div className="overlay-hint">
           <p>
-            <strong>Le plan est vide.</strong> Choisis l’outil <strong>Mur</strong> (touche M), clique pour poser le premier point, puis tape une
-            longueur et appuie sur Entrée.
+            <strong>Le plan est vide.</strong> Importe une image de ton plan depuis le panneau de droite, ou choisis l’outil <strong>Mur</strong>{' '}
+            (touche M) et clique pour poser le premier point.
           </p>
         </div>
       )}
 
       {tool === 'wall' && draftFrom && !typed && (
-        <p className="sr-only" aria-live="polite">Tape une longueur puis Entrée, ou clique pour poser le point suivant. Échap pour terminer.</p>
+        <p className="sr-only" aria-live="polite">
+          Tape une longueur puis Entrée, ou clique pour poser le point suivant. Échap pour terminer.
+        </p>
       )}
 
       {message && (
@@ -456,19 +621,72 @@ export function PlanView() {
   )
 }
 
-function Label({ at, size, children }: { at: Vec; size: number; children: React.ReactNode }) {
+function SnapMark({ kind, at, px }: { kind: string | undefined; at: Vec; px: (n: number) => number }) {
+  if (kind === 'node')
+    return <circle cx={at.x} cy={at.y} r={px(7)} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+  if (kind === 'wall')
+    return (
+      <rect
+        x={at.x - px(5)}
+        y={at.y - px(5)}
+        width={px(10)}
+        height={px(10)}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="none"
+      />
+    )
+  return <circle cx={at.x} cy={at.y} r={px(3)} fill="var(--accent)" pointerEvents="none" />
+}
+
+function Dimension({ from, to, px, color, text, testId }: { from: Vec; to: Vec; px: (n: number) => number; color: string; text?: string; testId?: string }) {
+  const d = normalize(sub(to, from))
+  const n = scale(leftNormal(d), px(6))
+  const tick = (p: Vec) => <line x1={p.x - n.x} y1={p.y - n.y} x2={p.x + n.x} y2={p.y + n.y} stroke={color} strokeWidth={2} vectorEffect="non-scaling-stroke" />
+  return (
+    <g pointerEvents="none" data-testid={testId}>
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+      {tick(from)}
+      {tick(to)}
+      {text && (
+        <Label at={add(scale(add(from, to), 0.5), { x: 0, y: -px(10) })} size={px(14)} weight={600} color={color}>
+          {text}
+        </Label>
+      )}
+    </g>
+  )
+}
+
+function Label({
+  at,
+  size,
+  children,
+  weight = 500,
+  muted = false,
+  color,
+}: {
+  at: Vec
+  size: number
+  children: React.ReactNode
+  weight?: number
+  muted?: boolean
+  color?: string
+}) {
   return (
     <text
       x={at.x}
       y={at.y}
       fontSize={size}
       textAnchor="middle"
-      fill="var(--ink)"
+      fill={color ?? (muted ? 'var(--text-3)' : 'var(--ink)')}
       stroke="#fff"
       strokeWidth={size / 4}
       paintOrder="stroke"
       fontFamily="var(--font-sans)"
-      fontWeight={500}
+      fontWeight={weight}
+      fontStyle={muted ? 'italic' : undefined}
     >
       {children}
     </text>
@@ -508,7 +726,7 @@ function SelectedWallMarks({ project, wall, px }: { project: Project; wall: Wall
   )
 }
 
-function OpeningShape({ project, wall, opening: o }: { project: Project; wall: Wall; opening: Opening }) {
+function OpeningShape({ project, wall, opening: o, selected = false, ghost = false }: { project: Project; wall: Wall; opening: Opening; selected?: boolean; ghost?: boolean }) {
   const a = getNode(project, wall.a)
   const b = getNode(project, wall.b)
   const d = normalize(sub(b, a))
@@ -517,9 +735,10 @@ function OpeningShape({ project, wall, opening: o }: { project: Project; wall: W
   const end = add(a, scale(d, o.offset + o.width))
   const h = wall.thickness / 2 + 2
   const gap = [add(start, scale(n, h)), add(end, scale(n, h)), add(end, scale(n, -h)), add(start, scale(n, -h))]
-  const stroke = { stroke: 'var(--ink)', strokeWidth: 1.25, vectorEffect: 'non-scaling-stroke' as const, fill: 'none' }
+  const color = selected || ghost ? 'var(--accent)' : 'var(--ink)'
+  const stroke = { stroke: color, strokeWidth: selected ? 2 : 1.25, vectorEffect: 'non-scaling-stroke' as const, fill: 'none' }
   const face = wall.thickness / 2
-  let detail: React.ReactNode = null
+  let detail: React.ReactNode
   if (o.kind === 'door') {
     const hinge = o.hinge === 'start' ? start : end
     const jamb = o.hinge === 'start' ? end : start
@@ -527,6 +746,8 @@ function OpeningShape({ project, wall, opening: o }: { project: Project; wall: W
     const sweep = cross(sub(leaf, hinge), sub(jamb, hinge)) > 0 ? 1 : 0
     detail = (
       <>
+        {/* Zone de débattement cliquable */}
+        <path d={`M${hinge.x} ${hinge.y} L${leaf.x} ${leaf.y} A${o.width} ${o.width} 0 0 ${sweep} ${jamb.x} ${jamb.y} Z`} fill="transparent" stroke="none" />
         <line x1={hinge.x} y1={hinge.y} x2={leaf.x} y2={leaf.y} {...stroke} />
         <path d={`M${leaf.x} ${leaf.y} A${o.width} ${o.width} 0 0 ${sweep} ${jamb.x} ${jamb.y}`} {...stroke} strokeDasharray="4 3" />
       </>
@@ -542,10 +763,18 @@ function OpeningShape({ project, wall, opening: o }: { project: Project; wall: W
         <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} {...stroke} />
       </>
     )
+  } else {
+    // Passage : deux traits aux jambages
+    detail = (
+      <>
+        <line x1={gap[0]!.x} y1={gap[0]!.y} x2={gap[3]!.x} y2={gap[3]!.y} {...stroke} />
+        <line x1={gap[1]!.x} y1={gap[1]!.y} x2={gap[2]!.x} y2={gap[2]!.y} {...stroke} />
+      </>
+    )
   }
   return (
-    <g data-testid={`opening-${o.id}`}>
-      <path d={toPath(gap)} fill="#fbfbfa" />
+    <g data-opening-id={ghost ? undefined : o.id} data-testid={ghost ? 'opening-ghost' : `opening-${o.id}`} opacity={ghost ? 0.6 : 1} style={{ cursor: ghost ? undefined : 'grab' }}>
+      <path d={toPath(gap)} fill={selected ? '#e7efec' : PLAN_BG} />
       {detail}
     </g>
   )

@@ -105,3 +105,41 @@ describe('accès local uniquement', () => {
     expect(main).toMatch(/hostname: HOST/)
   })
 })
+
+describe('images', () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+  const post = (body: Uint8Array, type = 'image/png') =>
+    app.request('/api/images', { method: 'POST', headers: { ...local, 'content-type': type }, body: body as Uint8Array<ArrayBuffer> })
+
+  it('enregistre puis relit une image PNG', async () => {
+    const r = await post(png)
+    expect(r.status).toBe(201)
+    const { id } = await r.json()
+    const back = await app.request(`/api/images/${id}`, { headers: local })
+    expect(back.status).toBe(200)
+    expect(back.headers.get('content-type')).toBe('image/png')
+    expect(new Uint8Array(await back.arrayBuffer())).toEqual(png)
+  })
+
+  it('reconnaît JPG et WebP par leur contenu', async () => {
+    expect((await post(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0]), 'application/octet-stream')).status).toBe(201)
+    const webp = new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8 ')
+    expect((await post(webp)).status).toBe(201)
+  })
+
+  it('refuse un fichier qui n’est pas une image, même annoncé comme PNG', async () => {
+    expect((await post(new TextEncoder().encode('<svg onload="alert(1)">'))).status).toBe(400)
+    expect((await post(new TextEncoder().encode('%PDF-1.7'))).status).toBe(400)
+  })
+
+  it('refuse plus de 20 Mo', async () => {
+    const big = new Uint8Array(20 * 1024 * 1024 + 1)
+    big.set(png)
+    expect((await post(big)).status).toBe(413)
+  })
+
+  it('refuse un identifiant d’image suspect', async () => {
+    expect((await app.request('/api/images/..%2F..%2Fprojects', { headers: local })).status).toBe(404)
+    expect((await app.request('/api/images/abc', { headers: local })).status).toBe(404)
+  })
+})

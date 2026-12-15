@@ -32,3 +32,8 @@ export function lengthToInput(mm: number, unit: LengthUnit): string {
   const v = unit === 'm' ? mm / 1000 : mm / 10
   return String(Math.round(v * 1000) / 1000).replace('.', ',')
 }
+
+/** Surface en mm² → « 12,35 m² ». */
+export function formatArea(mm2: number): string {
+  return `${fr(2).format(mm2 / 1e6)} m²`
+}

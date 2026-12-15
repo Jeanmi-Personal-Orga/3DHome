@@ -1,4 +1,6 @@
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { ImageStore, MAX_IMAGE_BYTES } from './images'
 import { parseProject } from '../src/core/schema'
 import { Storage } from './storage'
 
@@ -26,6 +28,7 @@ export function isLocalOrigin(origin: string | undefined): boolean {
 
 export function createApp(dataDir: string) {
   const storage = new Storage(dataDir)
+  const images = new ImageStore(dataDir)
   const app = new Hono()
 
   // Règle 7 : refuser toute requête dont Host ou Origin n'est pas local (protège aussi du « DNS rebinding »).
@@ -70,6 +73,26 @@ export function createApp(dataDir: string) {
     const id = c.req.param('id')
     if (!Storage.isValidId(id)) return c.json({ error: 'Identifiant de projet invalide.' }, 400)
     return (await storage.remove(id)) ? c.json({ ok: true }) : c.json({ error: 'Projet introuvable.' }, 404)
+  })
+
+  app.post(
+    '/api/images',
+    bodyLimit({ maxSize: MAX_IMAGE_BYTES, onError: (c) => c.json({ error: 'Image trop lourde : 20 Mo au maximum.' }, 413) }),
+    async (c) => {
+      const bytes = new Uint8Array(await c.req.arrayBuffer())
+      const r = await images.save(bytes)
+      return r.ok ? c.json({ id: r.id }, 201) : c.json({ error: r.reason }, 400)
+    },
+  )
+
+  app.get('/api/images/:id', async (c) => {
+    const img = await images.read(c.req.param('id'))
+    if (!img) return c.json({ error: 'Image introuvable.' }, 404)
+    return c.body(img.bytes as Uint8Array<ArrayBuffer>, 200, {
+      'content-type': img.type,
+      'cache-control': 'private, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+    })
   })
 
   return app

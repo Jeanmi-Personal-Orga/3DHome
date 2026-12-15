@@ -1,20 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
-import { lengthToInput, parseLength } from './core/format'
+import { formatArea, lengthToInput, parseLength } from './core/format'
+import { deleteOpening } from './core/openings'
+import { computeRooms } from './core/rooms'
 import type { Project } from './core/schema'
 import { deleteWall } from './core/walls'
 import { PlanView } from './plan2d/PlanView'
 import { WallProperties } from './panels/WallProperties'
+import { OpeningProperties } from './panels/OpeningProperties'
+import { RoomProperties } from './panels/RoomProperties'
+import { BackgroundPanel } from './panels/BackgroundPanel'
 import { flushOnExit, hasUnsavedChanges, markLoaded, retrySave, useSaveStatus } from './store/autosave'
-import { useEditorStore, type Tool } from './store/editorStore'
+import { CURRENT_VIEW, useEditorStore, type Tool } from './store/editorStore'
 import { history, useProjectStore } from './store/projectStore'
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V' },
   { id: 'wall', label: 'Mur', key: 'M' },
+  { id: 'door', label: 'Porte', key: 'P' },
+  { id: 'window', label: 'Fenêtre', key: 'F' },
   { id: 'split', label: 'Couper', key: 'C' },
+  { id: 'measure', label: 'Mesurer', key: 'L' },
 ]
+const KEYS: Record<string, Tool> = { v: 'select', m: 'wall', p: 'door', f: 'window', c: 'split', l: 'measure' }
+
+const TOOL_HELP: Partial<Record<Tool, string>> = {
+  door: 'Clique sur un mur pour y poser une porte. Elle s’ouvre du côté du curseur.',
+  window: 'Clique sur un mur pour y poser une fenêtre.',
+  split: 'Clique sur un mur à l’endroit où le couper en deux.',
+  measure: 'Clique deux points pour mesurer une distance. Rien n’est enregistré. Échap pour effacer.',
+  calibrate: 'Mise à l’échelle : suis les étapes dans le panneau de droite.',
+}
 
 const isTyping = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null
@@ -115,12 +132,11 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
       if (mod || e.altKey) return
       const st = useEditorStore.getState()
       if (st.tool === 'wall' && st.draftFrom && /^[0-9.,]$/.test(e.key)) return
-      if (k === 'v') setTool('select')
-      else if (k === 'm') setTool('wall')
-      else if (k === 'c') setTool('split')
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && st.selection?.kind === 'wall') {
-        const id = st.selection.id
-        const r = useProjectStore.getState().apply((p) => deleteWall(p, id))
+      const t = KEYS[k]
+      if (t) setTool(t)
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && (st.selection?.kind === 'wall' || st.selection?.kind === 'opening')) {
+        const sel = st.selection
+        const r = useProjectStore.getState().apply((p) => (sel.kind === 'wall' ? deleteWall(p, sel.id) : deleteOpening(p, sel.id)))
         if (r.ok) select(null)
         e.preventDefault()
       }
@@ -129,11 +145,17 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
     return () => window.removeEventListener('keydown', down)
   }, [setTool, select])
 
+  const rooms = useMemo(() => computeRooms(project, CURRENT_VIEW), [project])
+  const totalArea = rooms.reduce((s, r) => s + r.area, 0)
+
   // Une sélection qui n'existe plus (après annuler) est oubliée.
   const selectedWall = selection?.kind === 'wall' ? project.walls.find((w) => w.id === selection.id) : undefined
+  const selectedOpening = selection?.kind === 'opening' ? project.openings.find((o) => o.id === selection.id) : undefined
+  const selectedRoom = selection?.kind === 'room' ? rooms.find((r) => r.key === selection.key) : undefined
+  const selectionExists = !selection || !!(selectedWall || selectedOpening || selectedRoom)
   useEffect(() => {
-    if (selection && !selectedWall) select(null)
-  }, [selection, selectedWall, select])
+    if (!selectionExists) select(null)
+  }, [selectionExists, select])
 
   const download = () => {
     const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
@@ -193,10 +215,14 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
                 }
               }}
             />
-            <span className="help">Clique pour poser les points. Tape une longueur puis Entrée. Échap ou double-clic pour finir. Alt : sans accrochage.</span>
+            <span className="help">Clique pour poser les points. Tape une longueur puis Entrée. Le tracé s’arrête quand tu rejoins un mur ; sinon Échap ou double-clic. Alt : sans accrochage.</span>
           </div>
         )}
-        {tool === 'split' && <p className="hint" style={{ fontSize: 14, color: 'var(--text-2)' }}>Clique sur un mur à l’endroit où le couper en deux.</p>}
+        {TOOL_HELP[tool] && (
+          <p className="hint" style={{ fontSize: 14, color: 'var(--text-2)', marginTop: 8 }}>
+            {TOOL_HELP[tool]}
+          </p>
+        )}
       </nav>
 
       <main style={{ display: 'contents' }}>
@@ -206,8 +232,15 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
       <aside className="panel" aria-label="Propriétés">
         {selectedWall ? (
           <WallProperties wall={selectedWall} />
+        ) : selectedOpening ? (
+          <OpeningProperties opening={selectedOpening} />
+        ) : selectedRoom && selection?.kind === 'room' ? (
+          <RoomProperties room={selectedRoom} at={selection.at} />
         ) : (
-          <ProjectSettings project={project} apply={apply} />
+          <>
+            <BackgroundPanel project={project} />
+            <ProjectSettings project={project} apply={apply} />
+          </>
         )}
       </aside>
 
@@ -230,8 +263,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
             </button>
           </span>
         )}
-        <span>
-          {project.walls.length} mur{project.walls.length > 1 ? 's' : ''}
+        <span data-testid="total-area">
+          Surface {formatArea(totalArea)} · {rooms.length} pièce{rooms.length > 1 ? 's' : ''}
         </span>
       </footer>
     </div>
@@ -247,7 +280,7 @@ function ProjectSettings({ project, apply }: { project: Project; apply: ReturnTy
     apply((p) => ({ ok: true, project: { ...p, name: n }, value: null }))
   }
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <section className="panel-section">
       <h2>Projet</h2>
       <div className="field">
         <label htmlFor="project-name">Nom</label>
@@ -266,7 +299,7 @@ function ProjectSettings({ project, apply }: { project: Project; apply: ReturnTy
           <option value="cm">centimètres</option>
         </select>
       </div>
-      <p className="hint">Clique sur un mur pour voir et modifier ses propriétés.</p>
+      <p className="hint">Clique sur un mur, une porte, une fenêtre ou une pièce pour voir et modifier ses propriétés.</p>
     </section>
   )
 }

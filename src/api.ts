@@ -35,5 +35,7 @@ export const api = {
       body: JSON.stringify(project),
       keepalive,
     }),
+  uploadImage: (file: Blob) =>
+    call<{ id: string }>('/api/images', { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file }),
   remove: (id: string) => call<{ ok: true }>(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 }
