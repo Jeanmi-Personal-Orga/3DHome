@@ -19,6 +19,8 @@ export type WallOutlines = {
   walls: Map<string, Vec[]>
   /** Petits polygones qui comblent le centre des jonctions de trois murs ou plus. */
   hubs: Vec[][]
+  /** Nœud de chaque bouche-trou, dans le même ordre que `hubs`. */
+  hubNodes: string[]
 }
 
 export function computeOutlines(p: Project, include: (w: Wall) => boolean): WallOutlines {
@@ -42,6 +44,7 @@ export function computeOutlines(p: Project, include: (w: Wall) => boolean): Wall
   // Coins de chaque extrémité de mur, nœud par nœud.
   const corners = new Map<string, Corners>() // clé : `${wallId}@${nodeId}`
   const hubs: Vec[][] = []
+  const hubNodes: string[] = []
   for (const [nodeId, list] of ends) {
     const n = pos.get(nodeId)!
     list.sort((u, v) => u.angle - v.angle)
@@ -68,7 +71,10 @@ export function computeOutlines(p: Project, include: (w: Wall) => boolean): Wall
       corners.set(`${e.wall.id}@${nodeId}`, { left, right })
       ring.push(right, left)
     })
-    if (list.length >= 3) hubs.push(ring)
+    if (list.length >= 3) {
+      hubs.push(ring)
+      hubNodes.push(nodeId)
+    }
   }
 
   const out = new Map<string, Vec[]>()
@@ -78,5 +84,5 @@ export function computeOutlines(p: Project, include: (w: Wall) => boolean): Wall
     if (!ca || !cb) continue
     out.set(w.id, [ca.right, cb.left, cb.right, ca.left])
   }
-  return { walls: out, hubs }
+  return { walls: out, hubs, hubNodes }
 }

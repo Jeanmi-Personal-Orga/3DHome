@@ -88,6 +88,23 @@ export function PlanView() {
   useEffect(() => {
     if (!view && size.w > 0 && (!bg || imageSize)) setView(fitView(project, size.w, size.h, imageSize))
   }, [size, view, project, bg, imageSize])
+  // Changement d'affichage (2D, 2D+3D) : la zone change de largeur, on recadre quand sa nouvelle taille est connue.
+  const layout = useEditorStore((s) => s.layout)
+  const fittedLayout = useRef(layout)
+  const refitPending = useRef(false)
+  useEffect(() => {
+    if (fittedLayout.current !== layout) {
+      fittedLayout.current = layout
+      refitPending.current = true
+    }
+  }, [layout])
+  useEffect(() => {
+    if (!refitPending.current || size.w === 0) return
+    refitPending.current = false
+    setView(fitView(project, size.w, size.h, imageSize))
+    // Seule la nouvelle taille déclenche ce recadrage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size])
   // Nouvelle image de fond : on recadre pour la voir en entier.
   const fittedImage = useRef(bg?.imageId ?? null)
   useEffect(() => {

@@ -144,3 +144,22 @@ p { margin: 0; }
 .range { width: 100%; accent-color: var(--accent); height: 44px; }
 .tools-sep { height: 1px; background: var(--border); margin: var(--s-sm) 0; }
 .callout { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-md); font-size: 14px; color: var(--text-2); }
+
+/* Zone centrale : plan, 3D, ou les deux côte à côte */
+.workspace { display: flex; min-width: 0; min-height: 0; }
+.workspace > * { flex: 1 1 0; min-width: 0; }
+.workspace.layout-split > .plan { border-right: 1px solid var(--border); }
+.segmented { display: inline-flex; }
+.segmented .btn { border-radius: 0; margin-left: -1px; }
+.segmented .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); margin-left: 0; }
+.segmented .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.segmented .btn[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; position: relative; }
+
+/* Vue 3D */
+.view3d { position: relative; overflow: hidden; background: #f7f7f5; }
+.view3d canvas { display: block; touch-action: none; }
+.view3d-bar { position: absolute; top: var(--s-md); left: var(--s-md); right: var(--s-md); z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-md); pointer-events: none; }
+.view3d-bar > * { pointer-events: auto; }
+.view3d-bar .check { display: inline-flex; align-items: center; gap: var(--s-xs); font-size: 14px; color: var(--text-2); background: rgba(255, 255, 255, 0.9); padding: 6px 10px; border-radius: var(--radius); }
+.view3d-help { position: absolute; bottom: var(--s-sm); left: var(--s-md); right: var(--s-md); z-index: 1; font-size: 13px; color: var(--text-3); pointer-events: none; }
+.view3d-unavailable { padding: var(--s-2xl); display: flex; flex-direction: column; gap: var(--s-sm); color: var(--text-2); }

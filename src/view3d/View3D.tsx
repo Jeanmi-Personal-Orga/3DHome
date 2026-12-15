@@ -1,0 +1,470 @@
+/**
+ * Vue 3D, entièrement dérivée du projet (CLAUDE.md, règle 1) : rien n'y est stocké.
+ * Vue d'ensemble (tourner, zoomer, déplacer) et vue intérieure à hauteur d'œil (1,60 m).
+ */
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import * as THREE from 'three'
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
+import { segmentIntersection, signedArea, type Vec } from '../core/geometry'
+import { computeSolids, prismTriangles, toWorld, type Pane, type WallSolid } from '../core/mesh3d'
+import { computeRooms, type Room } from '../core/rooms'
+import type { Project } from '../core/schema'
+import { CURRENT_VIEW, useEditorStore } from '../store/editorStore'
+import { useProjectStore } from '../store/projectStore'
+
+/** Hauteur des yeux en vue intérieure (docs/SPEC.md). */
+export const EYE_HEIGHT = 1600
+
+const COLORS = {
+  wallSide: '#f3f1ed',
+  wallTop: '#374151',
+  selectedSide: '#cfe1da',
+  selectedTop: '#2f5d50',
+  floor: '#d9c9ae',
+  selectedFloor: '#cfe1da',
+  glass: '#a9c8d8',
+  selectedGlass: '#2f5d50',
+  background: '#f7f7f5',
+}
+
+function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas')
+    return !!(c.getContext('webgl2') ?? c.getContext('webgl'))
+  } catch {
+    return false
+  }
+}
+
+function Unavailable() {
+  return (
+    <div className="view3d view3d-unavailable" role="status" data-testid="view3d-unavailable">
+      <p>
+        <strong>La vue 3D n’est pas disponible sur cet ordinateur.</strong>
+      </p>
+      <p>Le navigateur ne permet pas l’affichage 3D (WebGL désactivé ou carte graphique non prise en charge). Le plan 2D reste utilisable normalement.</p>
+    </div>
+  )
+}
+
+class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? <Unavailable /> : this.props.children
+  }
+}
+
+export function View3D() {
+  const [supported] = useState(webglAvailable)
+  const camera = useEditorStore((s) => s.camera)
+  const hideNearWalls = useEditorStore((s) => s.hideNearWalls)
+  const { setCamera, setHideNearWalls } = useEditorStore.getState()
+  if (!supported) return <Unavailable />
+
+  const goInside = () => {
+    const p = useProjectStore.getState().project!
+    const rooms = computeRooms(p, CURRENT_VIEW)
+    const sel = useEditorStore.getState().selection
+    const room = (sel?.kind === 'room' && rooms.find((r) => r.key === sel.key)) || [...rooms].sort((a, b) => b.area - a.area)[0]
+    if (room) setCamera({ kind: 'inside', at: room.anchor })
+    else useEditorStore.getState().notify('Trace d’abord une pièce fermée pour pouvoir y entrer.')
+  }
+
+  return (
+    <div className="view3d" data-testid="view3d">
+      <div className="view3d-bar">
+        <div className="segmented" role="group" aria-label="Caméra 3D">
+          <button type="button" className="btn" aria-pressed={camera.kind === 'orbit'} onClick={() => setCamera({ kind: 'orbit' })}>
+            Vue d’ensemble
+          </button>
+          <button type="button" className="btn" aria-pressed={camera.kind === 'inside'} onClick={goInside}>
+            Vue intérieure
+          </button>
+        </div>
+        {camera.kind === 'orbit' && (
+          <label className="check">
+            <input type="checkbox" checked={hideNearWalls} onChange={(e) => setHideNearWalls(e.target.checked)} />
+            Masquer les murs devant la caméra
+          </label>
+        )}
+      </div>
+      <p className="view3d-help">
+        {camera.kind === 'orbit'
+          ? 'Glisser : tourner · Clic droit glissé : déplacer · Molette : zoomer · Double-clic sur un sol : entrer dans la pièce'
+          : 'Glisser : regarder autour · Flèches ou ZQSD : avancer et tourner · Échap : vue d’ensemble'}
+      </p>
+      <Guard>
+        <Scene />
+      </Guard>
+    </div>
+  )
+}
+
+function Scene() {
+  const project = useProjectStore((s) => s.project)!
+  const camera = useEditorStore((s) => s.camera)
+  const down = useRef<{ x: number; y: number } | null>(null)
+  return (
+    <Canvas
+      frameloop="demand"
+      camera={{ fov: 50, near: 0.05, far: 500, position: [0, 10, 10] }}
+      dpr={[1, 2]}
+      onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY })}
+      onPointerMissed={(e) => {
+        // Un clic dans le vide désélectionne ; un glisser pour tourner la vue ne désélectionne pas.
+        const d = down.current
+        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) useEditorStore.getState().select(null)
+      }}
+      aria-label="Vue 3D"
+    >
+      <color attach="background" args={[COLORS.background]} />
+      <hemisphereLight args={['#ffffff', '#e8e2d8', 1.5]} />
+      <directionalLight position={[6, 14, 9]} intensity={1.6} />
+      <directionalLight position={[-8, 6, -6]} intensity={0.6} />
+      <Model project={project} />
+      {camera.kind === 'orbit' ? <OrbitView project={project} /> : <InsideView at={camera.at} />}
+    </Canvas>
+  )
+}
+
+/** Rectangle englobant des nœuds, en mm. */
+function bounds(p: Project) {
+  if (p.nodes.length === 0) return { cx: 0, cy: 0, w: 8000, h: 8000 }
+  const xs = p.nodes.map((n) => n.x)
+  const ys = p.nodes.map((n) => n.y)
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: Math.max(x1 - x0, 2000), h: Math.max(y1 - y0, 2000) }
+}
+
+/** Murs à cacher : ceux qui coupent la ligne entre la caméra et le centre de la vue, vue de dessus. */
+const hiddenWalls = new Set<string>()
+
+function OrbitView({ project }: { project: Project }) {
+  const controls = useRef<OrbitControlsImpl>(null)
+  const { camera, invalidate, size } = useThree()
+  const projectId = project.id
+  const aspect = size.width / Math.max(size.height, 1)
+
+  // Cadrage au premier affichage du projet : tout le plan est visible, le haut du plan au fond.
+  useEffect(() => {
+    const b = bounds(useProjectStore.getState().project!)
+    const target = new THREE.Vector3(...toWorld({ x: b.cx, y: b.cy }, 0))
+    // Sphère qui englobe le plan et la hauteur des murs, vue sous le plus petit des deux angles de champ.
+    const radius = Math.hypot(b.w, b.h, 2 * 2500) / 2 / 1000
+    const vfov = THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov)
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect)
+    const distance = (radius / Math.sin(Math.min(vfov, hfov) / 2)) * 1.05
+    const elevation = THREE.MathUtils.degToRad(55)
+    camera.position.set(target.x, target.y + distance * Math.sin(elevation), target.z + distance * Math.cos(elevation))
+    camera.lookAt(target)
+    controls.current?.target.copy(target)
+    controls.current?.update()
+    invalidate()
+    // Recadrage seulement pour un autre projet, pas à chaque redimensionnement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, camera, invalidate])
+
+  useFrame(() => {
+    const c = controls.current
+    const hide = useEditorStore.getState().hideNearWalls
+    const p = useProjectStore.getState().project!
+    hiddenWalls.clear()
+    if (!c || !hide) return
+    const eye = { x: camera.position.x * 1000, y: camera.position.z * 1000 }
+    const center = { x: c.target.x * 1000, y: c.target.z * 1000 }
+    const nodes = new Map(p.nodes.map((n) => [n.id, n]))
+    for (const w of p.walls) {
+      const a = nodes.get(w.a)
+      const b = nodes.get(w.b)
+      if (a && b && segmentIntersection(eye, center, a, b)) hiddenWalls.add(w.id)
+    }
+  }, -1)
+
+  // En quittant la vue d'ensemble, plus aucun mur n'est caché.
+  useEffect(() => () => hiddenWalls.clear(), [])
+
+  return <OrbitControls ref={controls} makeDefault enableDamping={false} maxPolarAngle={Math.PI / 2 - 0.05} minDistance={1} maxDistance={200} />
+}
+
+const MOVE_KEYS: Record<string, 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight'> = {
+  arrowup: 'forward',
+  z: 'forward',
+  w: 'forward',
+  arrowdown: 'back',
+  s: 'back',
+  arrowleft: 'turnLeft',
+  arrowright: 'turnRight',
+  q: 'left',
+  a: 'left',
+  d: 'right',
+}
+
+function InsideView({ at }: { at: Vec }) {
+  const { camera, gl, invalidate } = useThree()
+  const look = useRef({ yaw: 0, pitch: 0 })
+  const keys = useRef(new Set<string>())
+
+  // Champ de vision plus large à l'intérieur, comme quand on se tient dans une pièce.
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera
+    const before = cam.fov
+    cam.fov = 75
+    cam.updateProjectionMatrix()
+    invalidate()
+    return () => {
+      cam.fov = before
+      cam.updateProjectionMatrix()
+    }
+  }, [camera, invalidate])
+
+  useEffect(() => {
+    const [x, y, z] = toWorld(at, EYE_HEIGHT)
+    camera.position.set(x, y, z)
+    look.current = { yaw: 0, pitch: 0 }
+    camera.rotation.set(0, 0, 0, 'YXZ')
+    invalidate()
+  }, [at, camera, invalidate])
+
+  // Glisser pour regarder autour.
+  useEffect(() => {
+    const el = gl.domElement
+    let last: { x: number; y: number } | null = null
+    const down = (e: PointerEvent) => {
+      last = { x: e.clientX, y: e.clientY }
+      el.setPointerCapture(e.pointerId)
+    }
+    const move = (e: PointerEvent) => {
+      if (!last) return
+      const l = look.current
+      l.yaw += (e.clientX - last.x) * 0.004
+      l.pitch = Math.max(-1.3, Math.min(1.3, l.pitch + (e.clientY - last.y) * 0.004))
+      last = { x: e.clientX, y: e.clientY }
+      invalidate()
+    }
+    const up = () => (last = null)
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    return () => {
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+    }
+  }, [gl, invalidate])
+
+  // Clavier : avancer, reculer, tourner ; Échap pour revenir à la vue d'ensemble.
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      return !!t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')
+    }
+    const down = (e: KeyboardEvent) => {
+      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === 'Escape') return useEditorStore.getState().setCamera({ kind: 'orbit' })
+      const k = e.key.toLowerCase()
+      if (MOVE_KEYS[k]) {
+        keys.current.add(MOVE_KEYS[k])
+        e.preventDefault()
+        invalidate()
+      }
+    }
+    const up = (e: KeyboardEvent) => {
+      const m = MOVE_KEYS[e.key.toLowerCase()]
+      if (m) keys.current.delete(m)
+    }
+    const blur = () => keys.current.clear()
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+    }
+  }, [invalidate])
+
+  useFrame((_, dt) => {
+    const k = keys.current
+    const l = look.current
+    const step = Math.min(dt, 0.1)
+    if (k.has('turnLeft')) l.yaw += 1.6 * step
+    if (k.has('turnRight')) l.yaw -= 1.6 * step
+    const fwd = (k.has('forward') ? 1 : 0) - (k.has('back') ? 1 : 0)
+    const side = (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0)
+    const speed = 1.6 * step
+    camera.position.x += (-Math.sin(l.yaw) * fwd + Math.cos(l.yaw) * side) * speed
+    camera.position.z += (-Math.cos(l.yaw) * fwd - Math.sin(l.yaw) * side) * speed
+    camera.rotation.set(-l.pitch, l.yaw, 0, 'YXZ')
+    if (k.size > 0) invalidate()
+  })
+  return null
+}
+
+/** Murs, bouche-trous, vitres et sols, recalculés à chaque changement du projet. */
+function Model({ project }: { project: Project }) {
+  const solids = useMemo(() => computeSolids(project, CURRENT_VIEW), [project])
+  const rooms = useMemo(() => computeRooms(project, CURRENT_VIEW), [project])
+  const selection = useEditorStore((s) => s.selection)
+  const materials = useMemo(
+    (): Materials => ({
+      side: new THREE.MeshStandardMaterial({ color: COLORS.wallSide, roughness: 0.9 }),
+      top: new THREE.MeshStandardMaterial({ color: COLORS.wallTop, roughness: 0.9 }),
+      selectedSide: new THREE.MeshStandardMaterial({ color: COLORS.selectedSide, roughness: 0.9 }),
+      selectedTop: new THREE.MeshStandardMaterial({ color: COLORS.selectedTop, roughness: 0.9 }),
+      floor: new THREE.MeshStandardMaterial({ color: COLORS.floor, roughness: 1 }),
+      selectedFloor: new THREE.MeshStandardMaterial({ color: COLORS.selectedFloor, roughness: 1 }),
+      glass: new THREE.MeshStandardMaterial({ color: COLORS.glass, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+      selectedGlass: new THREE.MeshStandardMaterial({ color: COLORS.selectedGlass, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }),
+    }),
+    [],
+  )
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials])
+  const { invalidate } = useThree()
+  useEffect(() => invalidate(), [project, selection, invalidate])
+
+  const colorOf = useMemo(() => new Map(project.walls.map((w) => [w.id, w.color])), [project])
+  const hubGeometry = useMemo(() => {
+    const sides: number[] = []
+    const caps: number[] = []
+    for (const h of solids.hubs) {
+      const t = prismTriangles(h)
+      sides.push(...t.sides)
+      caps.push(...t.caps)
+    }
+    return buildGeometry(sides, caps)
+  }, [solids])
+  useEffect(() => () => hubGeometry.dispose(), [hubGeometry])
+
+  return (
+    <group>
+      {rooms.map((r) => (
+        <Floor key={r.key} room={r} selected={selection?.kind === 'room' && selection.key === r.key} materials={materials} color={r.label?.floorColor ?? null} />
+      ))}
+      {solids.walls.map((w) => (
+        <WallMesh key={w.wallId} solid={w} color={colorOf.get(w.wallId) ?? null} selected={selection?.kind === 'wall' && selection.id === w.wallId} materials={materials} />
+      ))}
+      <mesh geometry={hubGeometry} material={[materials.side, materials.top]} />
+      {solids.panes.map((p) => (
+        <PaneMesh key={p.openingId} pane={p} material={selection?.kind === 'opening' && selection.id === p.openingId ? materials.selectedGlass : materials.glass} />
+      ))}
+    </group>
+  )
+}
+
+/** Géométrie à deux groupes : faces verticales (matériau 0), dessus et dessous (matériau 1). */
+function buildGeometry(sides: number[], caps: number[]): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...sides, ...caps], 3))
+  g.addGroup(0, sides.length / 3, 0)
+  g.addGroup(sides.length / 3, caps.length / 3, 1)
+  g.computeVertexNormals()
+  return g
+}
+
+/** Un clic n'est pris en compte que si la souris n'a presque pas bougé (sinon c'est un glisser). */
+const isClick = (e: ThreeEvent<MouseEvent>) => e.delta < 4
+
+type Materials = Record<'side' | 'top' | 'selectedSide' | 'selectedTop' | 'floor' | 'selectedFloor' | 'glass' | 'selectedGlass', THREE.MeshStandardMaterial>
+
+function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; selected: boolean; materials: Materials; color: string | null }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const geometry = useMemo(() => {
+    const sides: number[] = []
+    const caps: number[] = []
+    for (const p of solid.prisms) {
+      const t = prismTriangles(p)
+      sides.push(...t.sides)
+      caps.push(...t.caps)
+    }
+    return buildGeometry(sides, caps)
+  }, [solid])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  // Couleur propre au mur : un matériau à lui, libéré avec lui.
+  const own = useMemo(() => (color ? new THREE.MeshStandardMaterial({ color, roughness: 0.9 }) : null), [color])
+  useEffect(() => () => own?.dispose(), [own])
+  useFrame(() => {
+    if (ref.current) ref.current.visible = !hiddenWalls.has(solid.wallId)
+  })
+  return (
+    <mesh
+      ref={ref}
+      geometry={geometry}
+      material={selected ? [materials.selectedSide, materials.selectedTop] : [own ?? materials.side, materials.top]}
+      userData={{ wallId: solid.wallId }}
+      onClick={(e) => {
+        if (!isClick(e) || !ref.current?.visible) return
+        e.stopPropagation()
+        useEditorStore.getState().select({ kind: 'wall', id: solid.wallId })
+      }}
+    />
+  )
+}
+
+function PaneMesh({ pane, material }: { pane: Pane; material: THREE.Material }) {
+  const geometry = useMemo(() => {
+    const a = toWorld(pane.from, pane.bottom)
+    const b = toWorld(pane.to, pane.bottom)
+    const c = toWorld(pane.to, pane.top)
+    const d = toWorld(pane.from, pane.top)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3))
+    g.computeVertexNormals()
+    return g
+  }, [pane])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return (
+    <mesh
+      geometry={geometry}
+      material={material}
+      onClick={(e) => {
+        if (!isClick(e)) return
+        e.stopPropagation()
+        useEditorStore.getState().select({ kind: 'opening', id: pane.openingId })
+      }}
+    />
+  )
+}
+
+function Floor({ room, selected, materials, color }: { room: Room; selected: boolean; materials: Materials; color: string | null }) {
+  const geometry = useMemo(() => {
+    const pts = room.polygon
+    const tris = THREE.ShapeUtils.triangulateShape(
+      pts.map((v) => new THREE.Vector2(v.x, v.y)),
+      [],
+    )
+    // Même règle que les murs : chaque triangle est tourné pour que le sol regarde vers le haut.
+    const pos: number[] = []
+    for (const [i, j, k] of tris) {
+      const tri = [pts[i!]!, pts[j!]!, pts[k!]!]
+      for (const v of signedArea(tri) < 0 ? tri : tri.reverse()) pos.push(...toWorld(v, 0))
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.computeVertexNormals()
+    return g
+  }, [room])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  const own = useMemo(() => (color ? new THREE.MeshStandardMaterial({ color, roughness: 1 }) : null), [color])
+  useEffect(() => () => own?.dispose(), [own])
+  const toPlan = (e: ThreeEvent<MouseEvent>): Vec => ({ x: Math.round(e.point.x * 1000), y: Math.round(e.point.z * 1000) })
+  return (
+    <mesh
+      geometry={geometry}
+      material={selected ? materials.selectedFloor : (own ?? materials.floor)}
+      onClick={(e) => {
+        if (!isClick(e)) return
+        e.stopPropagation()
+        useEditorStore.getState().select({ kind: 'room', key: room.key, at: toPlan(e) })
+      }}
+      onDoubleClick={(e) => {
+        e.stopPropagation()
+        useEditorStore.getState().setCamera({ kind: 'inside', at: toPlan(e) })
+      }}
+    />
+  )
+}

@@ -28,11 +28,11 @@ Image de fond et mise à l'échelle, portes, fenêtres, pièces, surfaces, mesur
 
 Murs, ouvertures, sols, vue orbitale, vue intérieure, sélection partagée, écran partagé.
 
-- [ ] Les angles sont nets, sans trou ni scintillement
-- [ ] Portes et fenêtres sont percées au bon endroit, y compris sur un mur en biais
-- [ ] La 3D n'est pas en miroir par rapport au plan
-- [ ] Modifier un mur en 2D se voit aussitôt en 3D
-- [ ] Je peux entrer dans une pièce et regarder autour de moi
+- [x] Les angles sont nets, sans trou ni scintillement
+- [x] Portes et fenêtres sont percées au bon endroit, y compris sur un mur en biais
+- [x] La 3D n'est pas en miroir par rapport au plan
+- [x] Modifier un mur en 2D se voit aussitôt en 3D
+- [x] Je peux entrer dans une pièce et regarder autour de moi
 
 ## Étape 4 : Casser, construire, chiffrer
 

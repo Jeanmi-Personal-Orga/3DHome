@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
 import { formatArea, lengthToInput, parseLength } from './core/format'
@@ -12,7 +12,7 @@ import { OpeningProperties } from './panels/OpeningProperties'
 import { RoomProperties } from './panels/RoomProperties'
 import { BackgroundPanel } from './panels/BackgroundPanel'
 import { flushOnExit, hasUnsavedChanges, markLoaded, retrySave, useSaveStatus } from './store/autosave'
-import { CURRENT_VIEW, useEditorStore, type Tool } from './store/editorStore'
+import { CURRENT_VIEW, useEditorStore, type Layout, type Tool } from './store/editorStore'
 import { history, useProjectStore } from './store/projectStore'
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -23,6 +23,15 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'split', label: 'Couper', key: 'C' },
   { id: 'measure', label: 'Mesurer', key: 'L' },
 ]
+// La 3D n'est chargée qu'à sa première ouverture : le plan 2D démarre plus vite.
+const View3D = lazy(() => import('./view3d/View3D').then((m) => ({ default: m.View3D })))
+
+const LAYOUTS: { id: Layout; label: string }[] = [
+  { id: '2d', label: '2D' },
+  { id: '3d', label: '3D' },
+  { id: 'split', label: '2D+3D' },
+]
+
 const KEYS: Record<string, Tool> = { v: 'select', m: 'wall', p: 'door', f: 'window', c: 'split', l: 'measure' }
 
 const TOOL_HELP: Partial<Record<Tool, string>> = {
@@ -105,6 +114,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
 function EditorScreen({ project, onBack }: { project: Project; onBack: () => void }) {
   const tool = useEditorStore((s) => s.tool)
   const selection = useEditorStore((s) => s.selection)
+  const layout = useEditorStore((s) => s.layout)
   const thickness = useEditorStore((s) => s.newWallThickness)
   const { setTool, select, notify, setNewWallThickness } = useEditorStore.getState()
   const canUndo = useStore(useProjectStore.temporal, (s) => s.pastStates.length > 0)
@@ -182,6 +192,13 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
           Rétablir
         </button>
         <span className="spacer" />
+        <div className="segmented" role="group" aria-label="Affichage">
+          {LAYOUTS.map((l) => (
+            <button key={l.id} type="button" className="btn" aria-pressed={layout === l.id} onClick={() => useEditorStore.getState().setLayout(l.id)} data-testid={`layout-${l.id}`}>
+              {l.label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <nav className="sidebar" aria-label="Outils">
@@ -225,8 +242,13 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         )}
       </nav>
 
-      <main style={{ display: 'contents' }}>
-        <PlanView />
+      <main className={`workspace layout-${layout}`}>
+        {layout !== '3d' && <PlanView />}
+        {layout !== '2d' && (
+          <Suspense fallback={<div className="view3d view3d-unavailable">Chargement de la vue 3D…</div>}>
+            <View3D />
+          </Suspense>
+        )}
       </main>
 
       <aside className="panel" aria-label="Propriétés">

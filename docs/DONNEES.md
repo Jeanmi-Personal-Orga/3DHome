@@ -142,6 +142,10 @@ Cette surface n'est pas une surface « loi Carrez » : ne jamais employer ce ter
 
 Extruder le contour et percer les ouvertures. Le plus simple : découper chaque mur en blocs pleins autour des ouvertures (côtés, allège, linteau). Pas d'opérations booléennes 3D. Libérer les géométries remplacées.
 
+- Repère : `x` du plan → `x`, `y` du plan → `z`, hauteur → `y`, en mètres. Vu d'au-dessus, le haut de l'écran vers `−z`, le plan apparaît tel qu'il est dessiné, sans miroir.
+- Les jonctions de trois murs ou plus sont comblées par un bloc à la hauteur du plus haut mur du nœud.
+- Une fenêtre reçoit une vitre sur l'axe du mur ; une porte ou un passage reste un vide.
+
 ## Coûts
 
 ```
