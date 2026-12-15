@@ -1,0 +1,213 @@
+# Données, calculs et import
+
+## Conventions
+
+- Longueurs : millimètres entiers. Argent : centimes entiers. Angles : degrés.
+- Plan : x vers la droite, y vers le bas, origine en haut à gauche.
+- 3D (three.js) : `X = x / 1000`, `Z = y / 1000`, `Y` = hauteur en mètres. Une rotation du plan de `r` degrés devient `-r` autour de Y.
+- Identifiants : chaînes uniques, stables.
+
+## Schéma (version 1)
+
+À écrire avec zod dans `src/core/schema.ts` ; les types TypeScript en sont déduits.
+
+```ts
+type Project = {
+  schemaVersion: 1
+  id: string
+  name: string
+  updatedAt: string            // ISO 8601
+  settings: {
+    wallHeight: number         // défaut 2500
+    displayUnit: 'cm' | 'm'
+    demolitionPrice: number    // centimes par mur, défaut 10000
+  }
+  background: null | {
+    imageId: string
+    mmPerPixel: number
+    x: number; y: number
+    opacity: number            // 0 à 1
+    locked: boolean
+  }
+  nodes: { id: string; x: number; y: number }[]
+  walls: Wall[]
+  openings: Opening[]
+  roomLabels: RoomLabel[]
+  products: Product[]
+  items: Item[]
+  works: Work[]
+}
+
+type Wall = {
+  id: string
+  a: string; b: string         // identifiants de nœuds
+  thickness: number
+  height: number
+  status: 'existing' | 'demolished' | 'new'
+  structure: 'bearing' | 'non-bearing' | 'unknown'
+  color: string | null
+}
+
+type Opening = {
+  id: string
+  wallId: string
+  kind: 'door' | 'window' | 'passage'
+  offset: number               // du nœud a au début de l'ouverture, sur l'axe
+  width: number
+  height: number
+  sill: number                 // hauteur d'allège, 0 pour une porte
+  hinge: 'start' | 'end'
+  side: 1 | -1
+}
+
+type RoomLabel = {             // point d'ancrage dans la pièce
+  id: string
+  x: number; y: number
+  name: string
+  floorColor: string | null
+  view: 'existing' | 'project'
+}
+
+type Product = {               // fiche, partagée par plusieurs objets
+  id: string
+  name: string
+  category: string             // détermine la forme 3D
+  width: number; depth: number; height: number
+  price: number | null         // centimes TTC
+  priceDate: string | null
+  url: string | null
+  imageId: string | null
+  brand: string | null
+  color: string
+}
+
+type Item = {                  // objet posé
+  id: string
+  productId: string
+  x: number; y: number         // centre
+  elevation: number            // hauteur sous l'objet
+  rotation: number
+  owned: boolean               // déjà possédé : exclu du total
+}
+
+type Work = {
+  id: string
+  label: string
+  unit: 'fixed' | 'm2' | 'm' | 'unit'
+  quantity: number             // décimal ; 1 pour un forfait
+  unitPrice: number | null     // centimes
+  wallId: string | null        // rempli si la ligne vient d'une démolition
+}
+```
+
+Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Les fichiers sont validés à l'ouverture ; un fichier invalide donne un message clair et n'est jamais écrasé.
+
+## Géométrie
+
+### Graphe de murs
+
+- Deux murs se rejoignent en partageant un nœud. Deux nœuds à moins de 1 mm fusionnent.
+- Un mur qui en touche ou en croise un autre le **coupe** : chaque intersection devient un nœud.
+- Couper un mur conserve épaisseur, hauteur, statut, structure et couleur. Ses ouvertures vont sur le bon morceau, avec `offset` recalculé. Refuser une coupe au milieu d'une ouverture.
+- Un mur de longueur nulle ou en double est refusé.
+
+### Deux états dérivés
+
+- **Existant** : murs `existing` et `demolished`.
+- **Projet** : murs `existing` et `new`.
+
+### Contour des murs
+
+Le mur est centré sur l'axe a-b. Aux angles, prolonger les faces jusqu'à leur intersection (onglet) ; limiter cet onglet à 4 fois l'épaisseur pour les angles très aigus, puis finir en biseau.
+
+### Pièces
+
+1. Garder les murs de l'état affiché.
+2. Retirer les branches mortes pour la seule recherche des boucles.
+3. Parcourir les faces du graphe plan et écarter la face extérieure.
+4. Surface d'une pièce = polygone de la face **moins** l'emprise réelle de tous les murs, branches mortes comprises. C'est une surface intérieure au sol, pas l'axe des murs.
+5. Le nom vient du `RoomLabel` de la même vue situé dans la pièce. Si plusieurs s'y trouvent après une fusion, prendre le premier du tableau et conserver les autres.
+
+Cette surface n'est pas une surface « loi Carrez » : ne jamais employer ce terme dans l'interface.
+
+### Murs en 3D
+
+Extruder le contour et percer les ouvertures. Le plus simple : découper chaque mur en blocs pleins autour des ouvertures (côtés, allège, linteau). Pas d'opérations booléennes 3D. Libérer les géométries remplacées.
+
+## Coûts
+
+```
+mobilier = somme des prix des objets non possédés
+travaux  = somme de arrondi(quantity × unitPrice)
+total    = mobilier + travaux
+```
+
+- Arrondi au centime par ligne, puis addition d'entiers.
+- Un prix `null` n'entre pas dans la somme et augmente `missingCount`. Un objet possédé n'y compte jamais.
+- `computeBudget(project)` renvoie `{ furniture, works, total, missingCount, lines }`.
+
+### Démolition
+
+`demolishWall(wallId)` en une seule action annulable :
+
+- le statut passe à `demolished` ;
+- une ligne `Work` est créée : forfait, quantité 1, liée au mur ;
+- prix : `settings.demolitionPrice`, ou `null` si le mur est porteur.
+
+Une seule ligne par mur démoli. `restoreWall` remet `existing` et supprime la ligne. Démolir un mur `new` n'a pas de sens : proposer de le supprimer. Couper un mur déjà démoli est refusé ; il faut d'abord le restaurer.
+
+## Serveur local
+
+Écoute sur `127.0.0.1` uniquement. Refuse toute requête dont l'en-tête `Host` ou `Origin` n'est pas local.
+
+| Route | Rôle |
+|---|---|
+| `GET /api/projects` | Liste |
+| `GET`, `PUT`, `DELETE /api/projects/:id` | Lire, enregistrer, supprimer |
+| `POST /api/images`, `GET /api/images/:id` | Images (PNG, JPG, WebP, 20 Mo maximum) |
+| `POST /api/products/preview` | Lire une page produit |
+
+- Un projet = `data/projects/<id>.json`. Valider le format des identifiants pour empêcher de sortir du dossier.
+- Écrire dans un fichier temporaire puis le renommer ; conserver les 5 versions précédentes.
+- Sauvegarde automatique une seconde après la dernière modification. Afficher « Enregistré » seulement après la réponse du serveur.
+
+## Import d'un produit
+
+1. L'utilisateur colle un lien et clique « Lire la page ».
+2. Vérifier : `https`, domaine présent dans une liste modifiable (au départ `ikea.com`, `but.fr`, `leroymerlin.fr`, `conforama.fr`), adresse publique. Revérifier à chaque redirection.
+3. Télécharger **cette seule page** : 10 s maximum, 5 Mo maximum, sans exécuter son JavaScript.
+4. Lire, dans l'ordre : les données structurées `application/ld+json` de type `Product`, puis les balises Open Graph, puis les dimensions dans le texte.
+5. Renvoyer chaque champ avec sa provenance, ou `null`. Ne jamais deviner.
+6. Afficher le formulaire prérempli. Rien n'est enregistré sans validation.
+
+Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l'ordre est ambigu, laisser l'utilisateur attribuer les valeurs. Attention aux dimensions du colis.
+
+**Non vérifié à la rédaction :** ce que les pages IKEA et But exposent réellement, si elles acceptent une lecture automatique, et ce que leurs conditions d'utilisation prévoient. À contrôler au début de l'étape 6. En cas de refus (403, CAPTCHA, page vide), message simple et formulaire manuel. Ne pas tenter de contourner.
+
+Les tests utilisent des pages HTML fictives dans `fixtures/`, jamais les vrais sites.
+
+## Appartement de test
+
+`fixtures/appartement-test.json` : intérieur de 8,00 × 6,00 m, murs extérieurs de 200 mm, cloisons de 100 mm. Les prix sont fictifs.
+
+| Vérification | Attendu |
+|---|---|
+| Séjour | 29,1000 m² |
+| Chambre | 11,7425 m² |
+| Salle de bain | 6,2525 m² |
+| Total des pièces | 47,0950 m² |
+| Mobilier | 849,00 € |
+| Travaux | 480,00 € |
+| Total | 1 329,00 €, provisoire, 1 prix manquant |
+
+Après démolition du mur `w8` (non porteur), en vue Projet :
+
+| Vérification | Attendu |
+|---|---|
+| Nombre de pièces | 2 |
+| Séjour agrandi | 41,2275 m² |
+| Salle de bain | 6,2525 m² |
+| Travaux | 580,00 € |
+| Total | 1 429,00 €, provisoire, 1 prix manquant |
+
+En vue Existant, les trois pièces d'origine restent inchangées. Après `restoreWall`, toutes les valeurs reviennent au premier tableau.

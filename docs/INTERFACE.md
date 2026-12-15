@@ -1,0 +1,76 @@
+# Interface
+
+Application de bureau, largeur minimale 1200 px. Le plan occupe le plus de place possible. Style sobre, propre à ce projet.
+
+## Écran d'accueil
+
+Liste des projets (nom, date, surface, total), bouton « Nouveau projet », bouton « Importer un projet ». S'il n'y a aucun projet, proposer aussi « Ouvrir l'appartement d'exemple ».
+
+## Éditeur
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ ← Projet   Annuler Rétablir   [Existant|Projet]  [2D|3D|2D+3D]│
+├────────┬───────────────────────────────────────┬─────────────┤
+│ Outils │                                       │ Propriétés  │
+│   ou   │            Plan / Vue 3D              │     ou      │
+│Catalogue                                       │   Budget    │
+├────────┴───────────────────────────────────────┴─────────────┤
+│ Enregistré     Surface 47,10 m²     Total provisoire 1 329 € │
+└──────────────────────────────────────────────────────────────┘
+```
+
+Le total reste visible en permanence. À chaque changement de prix, afficher brièvement l'écart (« +100 € »).
+
+La vue Existant est en lecture seule une fois qu'un mur a été démoli ou ajouté ; un message propose de passer en vue Projet. Les meubles posés n'apparaissent que dans la vue Projet.
+
+## Outils
+
+| Outil | Touche | Comportement |
+|---|---|---|
+| Sélection | V | Clic pour choisir, glisser pour déplacer |
+| Mur | M | Clics en chaîne, Échap ou double-clic pour finir |
+| Porte | P | Se place sur le mur survolé |
+| Fenêtre | F | Idem |
+| Couper | C | Clic sur le mur à diviser |
+| Casser | K | Clic sur un mur, confirmation si besoin |
+| Mesurer | L | Deux clics, rien n'est enregistré |
+
+Aussi : `Ctrl+Z`, `Ctrl+Maj+Z`, `Ctrl+D` dupliquer, `R` tourner de 90°, `Suppr` supprimer, espace maintenu pour déplacer la vue, molette pour zoomer. Sur Mac, `Cmd` remplace `Ctrl`. Les raccourcis sont inactifs pendant la saisie dans un champ.
+
+Pendant le tracé d'un mur, taper un nombre fixe sa longueur ; Entrée valide. Maintenir Alt désactive l'accrochage.
+
+## Représentation sur le plan
+
+| Élément | Aspect |
+|---|---|
+| Mur existant | Plein, gris foncé |
+| Mur nouveau | Plein, bleu, marqué « N » |
+| Mur démoli | Contour rouge en pointillés, marqué « D » |
+| Structure inconnue | Point d'interrogation quand le mur est sélectionné |
+| Pièce | Nom et surface au centre |
+| Objet en conflit | Contour orange et icône |
+
+Ne jamais compter sur la couleur seule.
+
+## Panneaux
+
+**Propriétés d'un mur :** longueur, épaisseur, hauteur, structure, couleur ; boutons Couper, Casser ou Restaurer, Supprimer. Modifier la longueur déplace le nœud `b`, et les murs reliés suivent.
+
+**Propriétés d'un objet :** nom, dimensions, rotation, hauteur de pose, prix, lien, « Je l'ai déjà ».
+
+**Catalogue :** recherche, catégories, ensembles, « Mes produits », « Ajouter depuis un lien ».
+
+**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
+
+## États à prévoir
+
+- Projet vide : inviter à importer un plan ou à tracer un mur.
+- Pièce non fermée : signaler l'extrémité libre la plus proche d'un autre mur.
+- Sauvegarde impossible : message persistant et bouton pour télécharger le projet.
+- 3D indisponible : expliquer et garder la 2D utilisable.
+- Import refusé : « Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même. »
+
+## Accessibilité
+
+Navigation au clavier dans les panneaux, focus visible, contraste suffisant, libellés sur tous les boutons à icône.
