@@ -107,6 +107,16 @@ Export et import d'un projet complet, capture de la 3D, impression du plan avec 
 - [x] Un fichier de projet abîmé n'est pas écrasé et une version précédente peut être restaurée
 - [x] Le parcours complet passe dans Playwright : ouvrir, casser, meubler, vérifier le total
 
+## Étape 9 : Variantes chiffrées
+
+Ajout demandé le 15/12/2026. Comparer côte à côte deux à quatre versions d'un même logement (par exemple « cuisine ouverte » et « cuisine fermée ») et leur coût. Une variante est un projet à part entière, créé avec « Dupliquer » puis modifié : le format des projets ne change pas. Limite assumée : corriger l'état existant dans une variante ne le corrige pas dans les autres.
+
+- [x] Depuis l'accueil, on coche 2 à 4 projets et on les compare
+- [x] Pour chaque variante : plan du projet, surfaces des pièces, murs cassés et ajoutés, sous-totaux et total (provisoire si des prix manquent)
+- [x] Les lignes de budget sont alignées d'une variante à l'autre ; une ligne absente d'une variante est marquée « — », un prix inconnu « à renseigner », jamais 0
+- [x] L'écart de chaque total avec la première variante est affiché, et le total le plus bas est signalé (seulement si tous les totaux sont complets)
+- [x] La comparaison ne modifie aucun projet et s'imprime sur des pages A4
+
 ## Idées pour plus tard
 
-Plusieurs étages, comparaison de variantes chiffrées côte à côte, import de modèles GLB personnels, circuits électriques et points d'eau, détection automatique des noms de pièces et des murs en biais.
+Plusieurs étages, import de modèles GLB personnels, circuits électriques et points d'eau, détection automatique des noms de pièces et des murs en biais.

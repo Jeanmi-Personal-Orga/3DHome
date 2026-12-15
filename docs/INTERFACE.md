@@ -8,6 +8,17 @@ Liste des projets (nom, date, surface, total), bouton « Nouveau projet », bout
 
 Sur chaque projet : Ouvrir, Dupliquer (« … (copie) »), Exporter (un fichier `.monplan3d.json`, images comprises), Supprimer (avec confirmation). « Importer un projet » relit un tel fichier ; si le projet existe déjà, l'importé est rangé à côté sous « … (importé) », sans rien écraser. Un fichier abîmé est signalé, n'est jamais modifié, et propose ses versions précédentes (date, nom) avec « Restaurer » ; le fichier abîmé est alors gardé de côté.
 
+## Comparer des variantes
+
+Une variante est un projet : on duplique un projet, on renomme la copie (« Cuisine ouverte ») et on la modifie. Sur l'accueil, une case « Comparer » sur chaque projet ; avec 2 à 4 projets cochés, « Comparer » ouvre l'écran de comparaison (`#/comparer/<id>,<id>`), en lecture seule :
+
+- une colonne par variante, dans l'ordre où elles ont été cochées, avec « Ouvrir » ;
+- le plan de chaque variante dans son état Projet, la surface totale et celle de chaque pièce, le nombre de murs cassés et ajoutés ;
+- les lignes de budget alignées par libellé : montant et quantité, « à renseigner » pour un prix inconnu, « — » si la ligne n'existe pas dans la variante ; sous-totaux, total (« Provisoire » s'il manque des prix) ;
+- l'écart de chaque total avec la première variante, marqué « provisoire » si un des deux totaux l'est ;
+- « Le moins cher » sur la variante au total le plus bas, seulement si tous les totaux sont complets et différents ; sinon une phrase invite à renseigner les prix ;
+- « Imprimer » : pages A4 paysage, l'en-tête des variantes répété sur chaque page.
+
 ## Éditeur
 
 ```
