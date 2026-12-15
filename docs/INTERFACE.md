@@ -78,6 +78,10 @@ Ne jamais compter sur la couleur seule.
 
 **Catalogue :** recherche, catégories, ensembles, « Mes produits », « Ajouter depuis un lien ».
 
+**Ajouter depuis un lien** : fenêtre en deux temps. 1) Lien de la page, « Lire la page » ou « Saisir à la main » ; la liste des sites lus se modifie dans « Sites lus ». 2) Formulaire à vérifier : nom, type (forme 3D), largeur, profondeur, hauteur en cm, prix (vide = inconnu), marque, lien, chaque valeur lue suivie de sa provenance (« Lu dans : données produit de la page »). Si l'ordre des dimensions est incertain, un avertissement et « Inverser largeur et profondeur ». Case « Garder aussi dans ma bibliothèque » cochée par défaut. « Ajouter à « Mes produits » » range le produit et lance sa pose. En cas d'échec, le même formulaire s'ouvre vide, avec le message et le lien conservé.
+
+**Prix à vérifier** : dans les propriétés d'un objet, « ⚠ Prix à vérifier : noté le JJ/MM/AAAA » au-delà de 30 jours, avec « Actualiser le prix » si le produit a un lien ; dans le budget, « · à vérifier » après le montant.
+
 **Catalogue étendu** : sous chaque pièce (cuisine, chambre, salon, salle de bain, entrée, bureau, rangement), les tailles courantes du commerce (meubles bas de 30 à 80 cm, lits de 90 à 180 cm, armoires 1 à 3 portes, meubles vasque…), sans prix.
 
 **Ma bibliothèque** : section du catalogue listant les produits gardés pour tous les projets, avec dimensions et prix (« prix ? » s'il est inconnu). Un clic pose le produit comme un objet du catalogue ; « × » le retire de la bibliothèque, sans toucher aux projets. Dans les propriétés d'un objet, « Garder dans ma bibliothèque », remplacé par « ✓ Dans ma bibliothèque » une fois fait. Dans l'aperçu d'un import CSV, la case « Ajouter aussi à ma bibliothèque » est cochée par défaut.

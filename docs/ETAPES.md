@@ -84,12 +84,12 @@ Choix du mode de tracé Manuel ou Automatique, accrochage aux traits de l'image 
 
 Commencer par contrôler, sur un ou deux liens fournis par l'utilisateur, ce que les pages contiennent et ce que les conditions des sites prévoient. Lui présenter le constat avant de coder l'import.
 
-- [ ] La saisie manuelle fonctionne entièrement sans Internet
-- [ ] Les pages fictives sont lues correctement : complète, sans prix, sans dimensions, prix avec virgule
-- [ ] Un refus du site ouvre le formulaire manuel avec le lien conservé
-- [ ] Aucun produit n'est ajouté sans validation
-- [ ] Une adresse locale ou un domaine absent de la liste est refusé, même après redirection
-- [ ] Un prix de plus de 30 jours est signalé
+- [x] La saisie manuelle fonctionne entièrement sans Internet
+- [x] Les pages fictives sont lues correctement : complète, sans prix, sans dimensions, prix avec virgule
+- [x] Un refus du site ouvre le formulaire manuel avec le lien conservé
+- [x] Aucun produit n'est ajouté sans validation
+- [x] Une adresse locale ou un domaine absent de la liste est refusé, même après redirection
+- [x] Un prix de plus de 30 jours est signalé
 - [x] Une liste CSV préparée dans un tableur s'importe après un aperçu ; les lignes fautives sont signalées avec leur numéro sans bloquer les autres
 - [x] Dans la liste, un prix vide reste inconnu, jamais 0, et un produit déjà présent n'est pas dupliqué
 - [ ] Un modèle de fichier CSV se télécharge et s'ouvre dans Excel avec accents et décimales corrects

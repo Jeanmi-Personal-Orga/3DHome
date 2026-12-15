@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1,
   use: { ...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:5173', viewport: { width: 1440, height: 900 } },
   webServer: {
-    command: 'rm -rf test-results/e2e-data && DATA_DIR=test-results/e2e-data npm run dev',
+    command: 'rm -rf test-results/e2e-data && DATA_DIR=test-results/e2e-data PRODUCT_PAGES_DIR=fixtures/pages npm run dev',
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: false,
     timeout: 60_000,

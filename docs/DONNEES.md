@@ -181,6 +181,7 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 | `POST /api/images`, `GET /api/images/:id` | Images (PNG, JPG, WebP, 20 Mo maximum) |
 | `POST /api/products/preview` | Lire une page produit |
 | `GET`, `PUT /api/library` | Lire, enregistrer la bibliothèque de produits |
+| `GET`, `PUT /api/import-sites` | Lire, modifier la liste des sites lus par l'import |
 
 - Un projet = `data/projects/<id>.json`. Valider le format des identifiants pour empêcher de sortir du dossier.
 - Écrire dans un fichier temporaire puis le renommer ; conserver les 5 versions précédentes.
@@ -196,6 +197,18 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 6. Afficher le formulaire prérempli. Rien n'est enregistré sans validation.
 
 Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l'ordre est ambigu, laisser l'utilisateur attribuer les valeurs. Attention aux dimensions du colis.
+
+**Réalisation** (`server/pageFetch.ts`, `server/productPage.ts`, `src/core/productImport.ts`) :
+
+- Liste des sites dans `data/import-sites.json`, modifiable dans la fenêtre d'import ; un sous-domaine est accepté (`www.ikea.com` pour `ikea.com`). Une adresse IP, un port autre que 443, un lien avec identifiants sont refusés.
+- L'adresse IP est contrôlée par la connexion elle-même (adresse publique uniquement : ni locale, ni privée, ni réservée). Jusqu'à 5 redirections, chacune contrôlée comme le lien de départ.
+- L'application s'identifie honnêtement (`MonPlan3D/1.0`), sans se faire passer pour un navigateur ; sans cookies ; une seule requête, jamais réessayée.
+- Refus : 401, 403, 429, 503, page vide ou page anti-robot (CAPTCHA). Message : « Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même. »
+- Prix : `offers.price` (ou `lowPrice`) en euros ; un prix réservé aux membres (`priceSpecification`) est ignoré ; un prix nul ou illisible reste `null`.
+- Dimensions : celles des données structurées ; sinon celles du texte, hors passages d'emballage. Ambiguës quand la page donne « L × P × H » sans étiquettes, « Longueur », ou une largeur plus petite que la profondeur : le formulaire le dit et propose d'inverser largeur et profondeur.
+- L'image repérée n'est pas téléchargée (une seule page est lue).
+- Un prix daté de plus de 30 jours est signalé « à vérifier » (propriétés de l'objet, budget). « Actualiser le prix » relit la page de ce seul produit et note le prix du jour (`refreshPrice`), même inchangé ; un refus ne change rien.
+- Les tests de parcours lisent les pages de `fixtures/pages/` (variable `PRODUCT_PAGES_DIR`) : aucun vrai site n'est contacté.
 
 **Constat du 15/12/2026 (début de l'étape 7)** :
 

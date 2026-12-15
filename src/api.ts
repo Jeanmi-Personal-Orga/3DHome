@@ -1,6 +1,7 @@
 /** Appels au serveur local. Seul ce fichier parle au réseau, et uniquement à 127.0.0.1. */
 import type { Project } from './core/schema'
 import type { Library } from './core/library'
+import type { PreviewResult } from './core/productImport'
 
 export type ProjectSummary = { id: string; name: string; updatedAt: string } | { id: string; invalid: true; errors: string[] }
 
@@ -27,6 +28,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  /** Lecture d'une page produit par le serveur local : la seule sortie réseau de l'application, à la demande. */
+  previewProduct: (url: string) =>
+    call<PreviewResult>('/api/products/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }),
+  getImportSites: () => call<{ sites: string[] }>('/api/import-sites'),
+  saveImportSites: (sites: string[]) =>
+    call<{ sites: string[] }>('/api/import-sites', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sites }) }),
   getLibrary: () => call<Library>('/api/library'),
   saveLibrary: (library: Library) =>
     call<{ ok: true }>('/api/library', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(library) }),

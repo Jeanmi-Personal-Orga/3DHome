@@ -254,6 +254,14 @@ export function updateProduct(p: Project, productId: string, patch: ProductPatch
   return ok({ ...p, products: p.products.map((x) => (x.id === productId ? next : x)) }, null)
 }
 
+/** Prix vérifié aujourd'hui (actualisation d'un prix ancien) : nouvelle valeur et nouvelle date, même si le prix est inchangé. */
+export function refreshPrice(p: Project, productId: string, price: number, today: string): Result<null> {
+  const pr = p.products.find((x) => x.id === productId)
+  if (!pr) return fail('Produit introuvable.')
+  if (!(Number.isInteger(price) && price > 0)) return fail('Prix invalide.')
+  return ok({ ...p, products: p.products.map((x) => (x.id === productId ? { ...x, price, priceDate: today } : x)) }, null)
+}
+
 // ——— Chevauchements ———
 
 /** Recouvrement de deux polygones convexes, en mm (théorème de l'axe séparateur). 0 s'ils se touchent seulement. */

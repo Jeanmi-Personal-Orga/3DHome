@@ -3,10 +3,16 @@ import { useEffect, useState } from 'react'
 import { addWork, budgetCsv, computeBudget, deleteWork, updateWork, UNIT_LABELS, type BudgetLine, type WorkLine } from '../core/costs'
 import { formatMoney, moneyToInput, parseMoney } from '../core/format'
 import type { Project, Work } from '../core/schema'
+import { isPriceStale } from '../core/productImport'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 
 /** Prix manquants d'abord, puis l'ordre du projet. */
+const todayIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 const missingFirst = <T extends BudgetLine>(lines: T[]) => [...lines].sort((a, b) => (a.amount === null ? 0 : 1) - (b.amount === null ? 0 : 1))
 
 export function BudgetPanel({ project }: { project: Project }) {
@@ -57,7 +63,15 @@ export function BudgetPanel({ project }: { project: Project }) {
                 </button>
                 {l.quantity > 1 && <span className="qty"> × {l.quantity}</span>}
               </span>
-              <span className="amount">{l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}</span>
+              <span className="amount">
+                {l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}
+                {l.amount !== null && isPriceStale(project.products.find((x) => x.id === l.productId)?.priceDate ?? null, todayIso()) && (
+                  <span className="stale" title="Prix noté il y a plus de 30 jours" data-testid="budget-stale">
+                    {' '}
+                    · à vérifier
+                  </span>
+                )}
+              </span>
             </li>
           ))}
         </ul>

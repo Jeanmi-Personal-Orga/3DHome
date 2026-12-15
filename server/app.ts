@@ -7,6 +7,10 @@ import { parseProject } from '../src/core/schema'
 import { Storage } from './storage'
 import { LibraryStore } from './library'
 import { parseLibrary } from '../src/core/library'
+import { ImportSites } from './importSites'
+import { fetchPage, httpsTransport, type Transport } from './pageFetch'
+import { extractProduct } from './productPage'
+import type { PreviewResult } from '../src/core/productImport'
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
@@ -30,10 +34,13 @@ export function isLocalOrigin(origin: string | undefined): boolean {
   }
 }
 
-export function createApp(dataDir: string, options: { staticDir?: string } = {}) {
+/** `pageTransport` : remplacé dans les tests par les pages fictives de fixtures/pages (aucune sortie réseau). */
+export function createApp(dataDir: string, options: { staticDir?: string; pageTransport?: Transport } = {}) {
   const storage = new Storage(dataDir)
   const images = new ImageStore(dataDir)
   const library = new LibraryStore(dataDir)
+  const importSites = new ImportSites(dataDir)
+  const transport = options.pageTransport ?? httpsTransport
   const app = new Hono()
 
   // Règle 7 : refuser toute requête dont Host ou Origin n'est pas local (protège aussi du « DNS rebinding »).
@@ -98,6 +105,24 @@ export function createApp(dataDir: string, options: { staticDir?: string } = {})
     if ((await library.read()).kind === 'invalid') return c.json({ error: 'Le fichier de la bibliothèque est abîmé : il n’a pas été écrasé.' }, 409)
     await library.write(r.library)
     return c.json({ ok: true })
+  })
+
+  app.get('/api/import-sites', async (c) => c.json({ sites: await importSites.read() }))
+
+  app.put('/api/import-sites', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { sites?: unknown } | null
+    if (!body || !Array.isArray(body.sites) || !body.sites.every((s) => typeof s === 'string') || body.sites.length > 100)
+      return c.json({ error: 'Liste de sites invalide.' }, 400)
+    return c.json({ sites: await importSites.write(body.sites as string[]) })
+  })
+
+  /** Lit UNE page produit demandée par l'utilisateur. La réponse est toujours 200 : le formulaire s'ouvre dans tous les cas. */
+  app.post('/api/products/preview', bodyLimit({ maxSize: 10_000 }), async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { url?: unknown } | null
+    const url = typeof body?.url === 'string' ? body.url.trim() : ''
+    const page = await fetchPage(url, await importSites.read(), transport)
+    const result: PreviewResult = page.kind === 'ok' ? { ok: true, url: page.url, preview: extractProduct(page.html, page.url) } : { ok: false, kind: page.kind, url, message: page.message }
+    return c.json(result)
   })
 
   app.post(

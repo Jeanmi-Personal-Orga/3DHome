@@ -15,6 +15,7 @@ import {
   rotateItem,
   rotationFacing,
   updateItem,
+  refreshPrice,
   updateProduct,
 } from './furniture'
 import { itemParts } from './furniture3d'
@@ -314,4 +315,13 @@ describe('chevauchements signalés', () => {
 // Garde-fou : chaque élément d'ensemble existe dans le catalogue.
 it('les ensembles n’utilisent que des objets du catalogue', () => {
   for (const s of SETS) for (const el of s.elements) expect(catalogEntry(el.category)).toBeDefined()
+})
+
+describe('actualiser un prix', () => {
+  it('un prix revérifié reprend la date du jour, même inchangé', () => {
+    const p = must(refreshPrice(load(), 'p1', 49900, '2027-02-01')).project
+    expect(p.products.find((x) => x.id === 'p1')).toMatchObject({ price: 49900, priceDate: '2027-02-01' })
+    expect(refreshPrice(load(), 'p1', 0, '2027-02-01').ok).toBe(false)
+    expect(refreshPrice(load(), 'inconnu', 100, '2027-02-01').ok).toBe(false)
+  })
 })

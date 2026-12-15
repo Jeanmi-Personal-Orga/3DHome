@@ -24,6 +24,7 @@
     "@hono/node-server": "2.1.13",
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
+    "cheerio": "1.2.0",
     "hono": "5.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",

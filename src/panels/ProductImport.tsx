@@ -9,6 +9,7 @@ import type { Project } from '../core/schema'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { useLibraryStore } from '../store/libraryStore'
+import { ProductLink } from './ProductLink'
 
 const cm = (mm: number) => String(Math.round(mm) / 10).replace('.', ',')
 const today = () => {
@@ -69,6 +70,7 @@ export function ProductImport({ project }: { project: Project }) {
   return (
     <div className="product-import">
       <div className="row">
+        <ProductLink />
         <button type="button" className="btn btn-small" onClick={() => input.current?.click()} data-testid="csv-import">
           Importer une liste (CSV)
         </button>

@@ -2,7 +2,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { catalogEntry } from '../core/catalog'
 import { formatMoney, moneyToInput, parseMoney } from '../core/format'
-import { deleteItem, duplicateItem, itemConflicts, productOf, resizeItem, rotateItem, updateItem, updateProduct } from '../core/furniture'
+import { deleteItem, duplicateItem, itemConflicts, productOf, refreshPrice, resizeItem, rotateItem, updateItem, updateProduct } from '../core/furniture'
+import { isPriceStale } from '../core/productImport'
+import { api } from '../api'
 import type { Item } from '../core/schema'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
@@ -31,6 +33,26 @@ export function ItemProperties({ item }: { item: Item }) {
   const sharedBy = project.items.filter((i) => i.productId === product.id).length
   const conflict = useMemo(() => itemConflicts(project).has(item.id), [project, item.id])
   const library = useLibraryStore((s) => s.library)
+  const [refreshing, setRefreshing] = useState(false)
+  /** Relit la page de CE produit (un seul à la fois) et note le prix du jour ; un refus laisse le prix tel quel. */
+  const refresh = async () => {
+    if (!product.url) return
+    setRefreshing(true)
+    try {
+      const r = await api.previewProduct(product.url)
+      if (!r.ok) return notify(`${r.message} Le prix n’a pas changé.`)
+      const cents = r.preview.price?.value
+      if (!cents) return notify('Aucun prix trouvé sur la page. Le prix n’a pas changé : renseigne-le toi-même.')
+      const before = product.price
+      const res2 = apply((p) => refreshPrice(p, product.id, cents, today()))
+      if (!res2.ok) return notify(res2.reason)
+      notify(cents === before ? `Prix vérifié : toujours ${formatMoney(cents)}.` : `Prix mis à jour : ${formatMoney(cents)} (avant : ${before === null ? 'inconnu' : formatMoney(before)}).`)
+    } catch {
+      notify('Lecture impossible. Le prix n’a pas changé.')
+    } finally {
+      setRefreshing(false)
+    }
+  }
   const inLibrary = !!library?.products.some((x) => sameProduct(x, product))
 
   // Chaque enregistrement vise l'objet et la fiche affichés au moment de la frappe (voir useEditable).
@@ -126,6 +148,16 @@ export function ItemProperties({ item }: { item: Item }) {
           onKeyDown={enter(price)}
           data-testid="item-price"
         />
+        {!priceError && product.price !== null && isPriceStale(product.priceDate, today()) && (
+          <div className="stale-box" data-testid="item-price-stale">
+            <span className="stale">⚠ Prix à vérifier</span> : noté le {formatDate(product.priceDate!)}, il y a plus de 30 jours.
+            {product.url && (
+              <button type="button" className="btn btn-small" disabled={refreshing} onClick={() => void refresh()} data-testid="item-price-refresh">
+                {refreshing ? 'Lecture de la page…' : 'Actualiser le prix'}
+              </button>
+            )}
+          </div>
+        )}
         {priceError ? (
           <span className="error">{priceError}</span>
         ) : (
