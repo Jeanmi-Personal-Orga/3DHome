@@ -157,6 +157,8 @@ total    = mobilier + travaux
 - Arrondi au centime par ligne, puis addition d'entiers.
 - Un prix `null` n'entre pas dans la somme et augmente `missingCount`. Un objet possédé n'y compte jamais.
 - `computeBudget(project)` renvoie `{ furniture, works, total, missingCount, lines }`.
+- Mobilier : une ligne par produit, avec le nombre de ses objets non possédés. `missingCount` compte les **lignes** sans prix : un produit sans prix posé deux fois est un seul prix à renseigner.
+- Export CSV pour Excel en français : UTF-8 avec BOM, séparateur `;`, virgule décimale sans séparateur de milliers, fins de ligne CRLF. Colonnes : Catégorie, Libellé, Quantité, Unité, Prix unitaire (€), Montant (€), Remarque ; puis les deux sous-totaux et le total.
 
 ### Démolition
 
@@ -166,7 +168,7 @@ total    = mobilier + travaux
 - une ligne `Work` est créée : forfait, quantité 1, liée au mur ;
 - prix : `settings.demolitionPrice`, ou `null` si le mur est porteur.
 
-Une seule ligne par mur démoli. `restoreWall` remet `existing` et supprime la ligne. Démolir un mur `new` n'a pas de sens : proposer de le supprimer. Couper un mur déjà démoli est refusé ; il faut d'abord le restaurer.
+Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son prix se modifie, et elle ne se supprime qu'en restaurant le mur. `restoreWall` remet `existing` et supprime la ligne. Un mur structure « inconnue » reçoit le prix par défaut, avec l'avertissement. Un mur tracé en vue Projet a le statut `new`. Démolir un mur `new` n'a pas de sens : proposer de le supprimer. Couper un mur déjà démoli est refusé ; il faut d'abord le restaurer.
 
 ## Serveur local
 

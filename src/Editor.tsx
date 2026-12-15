@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
-import { formatArea, lengthToInput, parseLength } from './core/format'
+import { computeBudget, hasWallChanges } from './core/costs'
+import { formatArea, formatMoney, formatMoneyDelta, lengthToInput, moneyToInput, parseLength, parseMoney } from './core/format'
 import { deleteOpening } from './core/openings'
 import { computeRooms } from './core/rooms'
 import type { Project } from './core/schema'
@@ -11,9 +12,12 @@ import { WallProperties } from './panels/WallProperties'
 import { OpeningProperties } from './panels/OpeningProperties'
 import { RoomProperties } from './panels/RoomProperties'
 import { BackgroundPanel } from './panels/BackgroundPanel'
+import { BudgetPanel } from './panels/BudgetPanel'
+import { DemolishDialog } from './panels/DemolishDialog'
 import { flushOnExit, hasUnsavedChanges, markLoaded, retrySave, useSaveStatus } from './store/autosave'
-import { CURRENT_VIEW, useEditorStore, type Layout, type Tool } from './store/editorStore'
-import { history, useProjectStore } from './store/projectStore'
+import { useEditorStore, type Layout, type Tool } from './store/editorStore'
+import { EXISTING_READ_ONLY, history, useProjectStore } from './store/projectStore'
+import type { ViewKind } from './core/rooms'
 
 const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V' },
@@ -21,7 +25,13 @@ const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'door', label: 'Porte', key: 'P' },
   { id: 'window', label: 'Fenêtre', key: 'F' },
   { id: 'split', label: 'Couper', key: 'C' },
+  { id: 'demolish', label: 'Casser', key: 'K' },
   { id: 'measure', label: 'Mesurer', key: 'L' },
+]
+
+const VIEWS: { id: ViewKind; label: string; title: string }[] = [
+  { id: 'existing', label: 'Existant', title: 'Le logement avant travaux' },
+  { id: 'project', label: 'Projet', title: 'Le logement après travaux' },
 ]
 // La 3D n'est chargée qu'à sa première ouverture : le plan 2D démarre plus vite.
 const View3D = lazy(() => import('./view3d/View3D').then((m) => ({ default: m.View3D })))
@@ -32,12 +42,13 @@ const LAYOUTS: { id: Layout; label: string }[] = [
   { id: 'split', label: '2D+3D' },
 ]
 
-const KEYS: Record<string, Tool> = { v: 'select', m: 'wall', p: 'door', f: 'window', c: 'split', l: 'measure' }
+const KEYS: Record<string, Tool> = { v: 'select', m: 'wall', p: 'door', f: 'window', c: 'split', k: 'demolish', l: 'measure' }
 
 const TOOL_HELP: Partial<Record<Tool, string>> = {
   door: 'Clique sur un mur pour y poser une porte. Elle s’ouvre du côté du curseur.',
   window: 'Clique sur un mur pour y poser une fenêtre.',
   split: 'Clique sur un mur à l’endroit où le couper en deux.',
+  demolish: 'Clique sur un mur pour le casser. Il reste en pointillés sur le plan et une ligne de travaux est ajoutée. Pour n’en casser qu’une partie, coupe-le d’abord.',
   measure: 'Clique deux points pour mesurer une distance. Rien n’est enregistré. Échap pour effacer.',
   calibrate: 'Mise à l’échelle : suis les étapes dans le panneau de droite.',
 }
@@ -62,6 +73,8 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         if (cancelled) return
         useProjectStore.getState().load(p)
         markLoaded(p)
+        // Un projet déjà commencé s'ouvre sur la vue Projet.
+        useEditorStore.getState().setView(hasWallChanges(p) ? 'project' : 'existing')
       })
       .catch((e: unknown) => {
         if (cancelled) return
@@ -115,6 +128,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
   const tool = useEditorStore((s) => s.tool)
   const selection = useEditorStore((s) => s.selection)
   const layout = useEditorStore((s) => s.layout)
+  const view = useEditorStore((s) => s.view)
+  const [panelTab, setPanelTab] = useState<'properties' | 'budget'>('properties')
   const thickness = useEditorStore((s) => s.newWallThickness)
   const { setTool, select, notify, setNewWallThickness } = useEditorStore.getState()
   const canUndo = useStore(useProjectStore.temporal, (s) => s.pastStates.length > 0)
@@ -155,8 +170,24 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
     return () => window.removeEventListener('keydown', down)
   }, [setTool, select])
 
-  const rooms = useMemo(() => computeRooms(project, CURRENT_VIEW), [project])
+  const rooms = useMemo(() => computeRooms(project, view), [project, view])
   const totalArea = rooms.reduce((s, r) => s + r.area, 0)
+  const budget = useMemo(() => computeBudget(project), [project])
+  const locked = view === 'existing' && hasWallChanges(project)
+
+  // À chaque changement du total, afficher brièvement l'écart (« +100 € »).
+  const [delta, setDelta] = useState<{ cents: number; id: number } | null>(null)
+  const lastTotal = useRef({ projectId: project.id, total: budget.total })
+  useEffect(() => {
+    const last = lastTotal.current
+    if (last.projectId === project.id && last.total !== budget.total) setDelta({ cents: budget.total - last.total, id: Date.now() })
+    lastTotal.current = { projectId: project.id, total: budget.total }
+  }, [budget.total, project.id])
+  useEffect(() => {
+    if (!delta) return
+    const t = setTimeout(() => setDelta(null), 3000)
+    return () => clearTimeout(t)
+  }, [delta])
 
   // Une sélection qui n'existe plus (après annuler) est oubliée.
   const selectedWall = selection?.kind === 'wall' ? project.walls.find((w) => w.id === selection.id) : undefined
@@ -192,6 +223,13 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
           Rétablir
         </button>
         <span className="spacer" />
+        <div className="segmented" role="group" aria-label="État affiché">
+          {VIEWS.map((v) => (
+            <button key={v.id} type="button" className="btn" aria-pressed={view === v.id} title={v.title} onClick={() => useEditorStore.getState().setView(v.id)} data-testid={`view-${v.id}`}>
+              {v.label}
+            </button>
+          ))}
+        </div>
         <div className="segmented" role="group" aria-label="Affichage">
           {LAYOUTS.map((l) => (
             <button key={l.id} type="button" className="btn" aria-pressed={layout === l.id} onClick={() => useEditorStore.getState().setLayout(l.id)} data-testid={`layout-${l.id}`}>
@@ -243,6 +281,14 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
       </nav>
 
       <main className={`workspace layout-${layout}`}>
+        {locked && (
+          <div className="banner-readonly" role="status" data-testid="readonly-banner">
+            <span>{EXISTING_READ_ONLY}</span>
+            <button type="button" className="btn" onClick={() => useEditorStore.getState().setView('project')}>
+              Passer en vue Projet
+            </button>
+          </div>
+        )}
         {layout !== '3d' && <PlanView />}
         {layout !== '2d' && (
           <Suspense fallback={<div className="view3d view3d-unavailable">Chargement de la vue 3D…</div>}>
@@ -251,8 +297,18 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         )}
       </main>
 
-      <aside className="panel" aria-label="Propriétés">
-        {selectedWall ? (
+      <aside className="panel" aria-label={panelTab === 'budget' ? 'Budget' : 'Propriétés'}>
+        <div className="segmented tabs" role="group" aria-label="Panneau">
+          <button type="button" className="btn" aria-pressed={panelTab === 'properties'} onClick={() => setPanelTab('properties')}>
+            Propriétés
+          </button>
+          <button type="button" className="btn" aria-pressed={panelTab === 'budget'} onClick={() => setPanelTab('budget')} data-testid="tab-budget">
+            Budget
+          </button>
+        </div>
+        {panelTab === 'budget' ? (
+          <BudgetPanel project={project} />
+        ) : selectedWall ? (
           <WallProperties wall={selectedWall} />
         ) : selectedOpening ? (
           <OpeningProperties opening={selectedOpening} />
@@ -288,7 +344,17 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         <span data-testid="total-area">
           Surface {formatArea(totalArea)} · {rooms.length} pièce{rooms.length > 1 ? 's' : ''}
         </span>
+        <span className="status-total" data-testid="status-total">
+          {budget.missingCount > 0 ? 'Total provisoire' : 'Total'} <strong>{formatMoney(budget.total)}</strong>
+          {budget.missingCount > 0 && <> · {budget.missingCount} prix à renseigner</>}
+        </span>
+        {delta && (
+          <span key={delta.id} className={`status-delta${delta.cents < 0 ? ' down' : ''}`} data-testid="status-delta">
+            {formatMoneyDelta(delta.cents)}
+          </span>
+        )}
       </footer>
+      <DemolishDialog />
     </div>
   )
 }
@@ -299,7 +365,7 @@ function ProjectSettings({ project, apply }: { project: Project; apply: ReturnTy
   const rename = () => {
     const n = name.trim()
     if (!n || n === project.name) return setName(project.name)
-    apply((p) => ({ ok: true, project: { ...p, name: n }, value: null }))
+    apply((p) => ({ ok: true, project: { ...p, name: n }, value: null }), { anyView: true })
   }
   return (
     <section className="panel-section">
@@ -314,14 +380,39 @@ function ProjectSettings({ project, apply }: { project: Project; apply: ReturnTy
           id="display-unit"
           value={project.settings.displayUnit}
           onChange={(e) =>
-            apply((p) => ({ ok: true, project: { ...p, settings: { ...p.settings, displayUnit: e.target.value as 'cm' | 'm' } }, value: null }))
+            apply((p) => ({ ok: true, project: { ...p, settings: { ...p.settings, displayUnit: e.target.value as 'cm' | 'm' } }, value: null }), { anyView: true })
           }
         >
           <option value="m">mètres</option>
           <option value="cm">centimètres</option>
         </select>
       </div>
+      <DemolitionPriceField project={project} apply={apply} />
       <p className="hint">Clique sur un mur, une porte, une fenêtre ou une pièce pour voir et modifier ses propriétés.</p>
     </section>
+  )
+}
+
+/** Prix par défaut d'une démolition : une valeur choisie par l'utilisateur, pas une estimation du marché (docs/SPEC.md). */
+function DemolitionPriceField({ project, apply }: { project: Project; apply: ReturnType<typeof useProjectStore.getState>['apply'] }) {
+  const current = project.settings.demolitionPrice
+  const [text, setText] = useState(moneyToInput(current))
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => setText(moneyToInput(current)), [current])
+  const commit = () => {
+    const v = parseMoney(text)
+    if (v === null || v === undefined) {
+      setError('Indique un prix en euros, par exemple 100.')
+      return
+    }
+    setError(null)
+    if (v !== current) apply((p) => ({ ok: true, project: { ...p, settings: { ...p.settings, demolitionPrice: v } }, value: null }), { anyView: true })
+  }
+  return (
+    <div className={`field${error ? ' has-error' : ''}`}>
+      <label htmlFor="demolition-price">Prix par défaut d’une démolition (€ par mur)</label>
+      <input id="demolition-price" inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+      {error ? <span className="error">{error}</span> : <span className="help">Utilisé pour les prochains murs cassés, sauf les murs porteurs (prix à renseigner). Les lignes déjà créées gardent leur prix.</span>}
+    </div>
   )
 }

@@ -9,7 +9,8 @@ import { pointAtDistance, snapPoint } from '../core/snap'
 import { addWall, getNode, moveNode, openingRange, splitWall } from '../core/walls'
 import type { Opening, Project, Wall } from '../core/schema'
 import { history, useProjectStore } from '../store/projectStore'
-import { CURRENT_VIEW, useEditorStore } from '../store/editorStore'
+import { useEditorStore } from '../store/editorStore'
+import { requestDemolish } from '../panels/demolish'
 import { useImageSize } from './useImageSize'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
@@ -51,6 +52,7 @@ export function PlanView() {
   const project = useProjectStore((s) => s.project)!
   const apply = useProjectStore((s) => s.apply)
   const tool = useEditorStore((s) => s.tool)
+  const viewKind = useEditorStore((s) => s.view)
   const selection = useEditorStore((s) => s.selection)
   const draftFrom = useEditorStore((s) => s.draftFrom)
   const typed = useEditorStore((s) => s.typed)
@@ -124,13 +126,28 @@ export function PlanView() {
     [v.ox, v.oy, v.scale],
   )
 
-  const visibleWalls = useMemo(() => wallsOfView(project, CURRENT_VIEW), [project])
+  const visibleWalls = useMemo(() => wallsOfView(project, viewKind), [project, viewKind])
   const outlines = useMemo(() => {
     const ids = new Set(visibleWalls.map((w) => w.id))
     return computeOutlines(project, (w) => ids.has(w.id))
   }, [project, visibleWalls])
-  const rooms = useMemo(() => computeRooms(project, CURRENT_VIEW), [project])
-  const looseEnd = useMemo(() => freeEnds(project, CURRENT_VIEW).find((e) => Number.isFinite(e.gap)) ?? null, [project])
+  // Vue Projet : les murs cassés restent visibles en pointillés rouges, avec leur forme d'avant travaux.
+  const demolished = useMemo(() => {
+    if (viewKind !== 'project') return []
+    const walls = project.walls.filter((w) => w.status === 'demolished')
+    if (walls.length === 0) return []
+    const before = computeOutlines(project, (w) => w.status !== 'new')
+    return walls.flatMap((w) => {
+      const poly = before.walls.get(w.id)
+      return poly ? [{ wall: w, poly }] : []
+    })
+  }, [project, viewKind])
+  const rooms = useMemo(() => computeRooms(project, viewKind), [project, viewKind])
+  // Extrémité libre signalée, sauf si elle vient d'un mur cassé exprès (vue Projet).
+  const looseEnd = useMemo(() => {
+    const broken = new Set(viewKind === 'project' ? project.walls.filter((w) => w.status === 'demolished').flatMap((w) => [w.a, w.b]) : [])
+    return freeEnds(project, viewKind).find((e) => Number.isFinite(e.gap) && !broken.has(e.nodeId)) ?? null
+  }, [project, viewKind])
 
   // Point visé par les outils Mur et Mesurer, avec accrochage.
   const snapFrom = tool === 'wall' ? draftFrom : tool === 'measure' && measure.length === 1 ? measure[0]! : null
@@ -154,7 +171,8 @@ export function PlanView() {
         addWall(p, draftFrom, pt, {
           thickness: useEditorStore.getState().newWallThickness,
           height: p.settings.wallHeight,
-          status: 'existing',
+          // Un mur tracé en vue Projet est un mur nouveau (travaux) ; en vue Existant, il décrit l'existant.
+          status: useEditorStore.getState().view === 'project' ? 'new' : 'existing',
           structure: 'unknown',
         }),
       )
@@ -285,6 +303,12 @@ export function PlanView() {
         else select({ kind: 'opening', id: r.value.openingId })
         return
       }
+      case 'demolish': {
+        const wallId = attr(e, 'data-wall-id')
+        if (!wallId) return notify('Clique sur un mur pour le casser.')
+        requestDemolish(wallId)
+        return
+      }
       case 'split': {
         const wallId = attr(e, 'data-wall-id')
         if (!wallId) return
@@ -345,7 +369,7 @@ export function PlanView() {
     } else {
       const x = d.start.x + pt.x - d.from.x
       const y = d.start.y + pt.y - d.from.y
-      apply((p) => ({ ok: true, project: { ...p, background: p.background && { ...p.background, x, y } }, value: null }))
+      apply((p) => ({ ok: true, project: { ...p, background: p.background && { ...p.background, x, y } }, value: null }), { anyView: true })
     }
   }
 
@@ -469,10 +493,20 @@ export function PlanView() {
             {outlines.hubs.map((h, i) => (
               <path key={`hub${i}`} d={toPath(h)} className="wall-shape" />
             ))}
+            {demolished.map(({ wall: w, poly }) => (
+              <path
+                key={w.id}
+                d={toPath(poly)}
+                className={`wall-shape demolished${selectedWall?.id === w.id ? ' selected' : ''}`}
+                data-wall-id={w.id}
+                data-testid={`wall-${w.id}`}
+                data-status="demolished"
+              />
+            ))}
             {visibleWalls.map((w) => {
               const poly = outlines.walls.get(w.id)
               if (!poly) return null
-              const cls = `wall-shape${selectedWall?.id === w.id ? ' selected' : hoverWall === w.id && tool !== 'wall' && tool !== 'measure' && tool !== 'calibrate' ? ' hover' : ''}`
+              const cls = `wall-shape${w.status === 'new' ? ' new' : ''}${selectedWall?.id === w.id ? ' selected' : hoverWall === w.id && tool !== 'wall' && tool !== 'measure' && tool !== 'calibrate' ? ' hover' : ''}`
               return (
                 <path
                   key={w.id}
@@ -480,6 +514,7 @@ export function PlanView() {
                   className={cls}
                   data-wall-id={w.id}
                   data-testid={`wall-${w.id}`}
+                  data-status={w.status}
                   onPointerEnter={() => setHoverWall(w.id)}
                   onPointerLeave={() => setHoverWall((h) => (h === w.id ? null : h))}
                 />
@@ -496,6 +531,24 @@ export function PlanView() {
               ) : null
             })}
             {ghost && <OpeningShape project={project} wall={ghost.wall} opening={ghost.opening} ghost />}
+          </g>
+
+          {/* Repères « N » (mur nouveau) et « D » (mur démoli) : jamais la couleur seule */}
+          <g pointerEvents="none">
+            {[...visibleWalls.filter((w) => w.status === 'new'), ...demolished.map((d) => d.wall)].map((w) => {
+              const a = getNode(project, w.a)
+              const b = getNode(project, w.b)
+              const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+              const isNew = w.status === 'new'
+              return (
+                <g key={`mark-${w.id}`} data-testid={`wall-mark-${w.id}`}>
+                  <circle cx={mid.x} cy={mid.y} r={px(9)} fill="#fff" stroke={isNew ? 'var(--new-wall)' : 'var(--error)'} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                  <text x={mid.x} y={mid.y + px(4.5)} fontSize={px(12)} textAnchor="middle" fontWeight={700} fill={isNew ? 'var(--new-wall)' : 'var(--error)'}>
+                    {isNew ? 'N' : 'D'}
+                  </text>
+                </g>
+              )
+            })}
           </g>
 
           {/* Noms et surfaces */}

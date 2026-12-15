@@ -38,13 +38,13 @@ Murs, ouvertures, sols, vue orbitale, vue intérieure, sélection partagée, éc
 
 Statuts des murs, vues Existant et Projet, avertissement, budget, lignes de travaux, export CSV.
 
-- [ ] Casser `w8` donne exactement les valeurs du second tableau de `DONNEES.md`
-- [ ] Restaurer `w8` ramène celles du premier
-- [ ] Un seul `Ctrl+Z` annule la démolition et sa ligne de coût
-- [ ] Un mur inconnu ou porteur affiche l'avertissement complet
-- [ ] Casser un mur porteur crée une ligne sans prix et un total provisoire
-- [ ] Je casse seulement une moitié de mur après l'avoir coupé
-- [ ] Le CSV s'ouvre dans Excel avec accents et décimales corrects
+- [x] Casser `w8` donne exactement les valeurs du second tableau de `DONNEES.md`
+- [x] Restaurer `w8` ramène celles du premier
+- [x] Un seul `Ctrl+Z` annule la démolition et sa ligne de coût
+- [x] Un mur inconnu ou porteur affiche l'avertissement complet
+- [x] Casser un mur porteur crée une ligne sans prix et un total provisoire
+- [x] Je casse seulement une moitié de mur après l'avoir coupé
+- [x] Le CSV s'ouvre dans Excel avec accents et décimales corrects
 
 **À ce stade, l'application répond déjà à la question principale.** Faire une pause et l'utiliser vraiment.
 

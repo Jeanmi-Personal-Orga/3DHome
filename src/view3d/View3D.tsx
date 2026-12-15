@@ -11,7 +11,7 @@ import { segmentIntersection, signedArea, type Vec } from '../core/geometry'
 import { computeSolids, prismTriangles, toWorld, type Pane, type WallSolid } from '../core/mesh3d'
 import { computeRooms, type Room } from '../core/rooms'
 import type { Project } from '../core/schema'
-import { CURRENT_VIEW, useEditorStore } from '../store/editorStore'
+import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 
 /** Hauteur des yeux en vue intérieure (docs/SPEC.md). */
@@ -68,7 +68,7 @@ export function View3D() {
 
   const goInside = () => {
     const p = useProjectStore.getState().project!
-    const rooms = computeRooms(p, CURRENT_VIEW)
+    const rooms = computeRooms(p, useEditorStore.getState().view)
     const sel = useEditorStore.getState().selection
     const room = (sel?.kind === 'room' && rooms.find((r) => r.key === sel.key)) || [...rooms].sort((a, b) => b.area - a.area)[0]
     if (room) setCamera({ kind: 'inside', at: room.anchor })
@@ -307,8 +307,9 @@ function InsideView({ at }: { at: Vec }) {
 
 /** Murs, bouche-trous, vitres et sols, recalculés à chaque changement du projet. */
 function Model({ project }: { project: Project }) {
-  const solids = useMemo(() => computeSolids(project, CURRENT_VIEW), [project])
-  const rooms = useMemo(() => computeRooms(project, CURRENT_VIEW), [project])
+  const view = useEditorStore((s) => s.view)
+  const solids = useMemo(() => computeSolids(project, view), [project, view])
+  const rooms = useMemo(() => computeRooms(project, view), [project, view])
   const selection = useEditorStore((s) => s.selection)
   const materials = useMemo(
     (): Materials => ({
@@ -325,7 +326,7 @@ function Model({ project }: { project: Project }) {
   )
   useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials])
   const { invalidate } = useThree()
-  useEffect(() => invalidate(), [project, selection, invalidate])
+  useEffect(() => invalidate(), [solids, rooms, selection, invalidate])
 
   const colorOf = useMemo(() => new Map(project.walls.map((w) => [w.id, w.color])), [project])
   const hubGeometry = useMemo(() => {

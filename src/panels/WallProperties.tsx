@@ -4,6 +4,13 @@ import type { Wall, WallStructure } from '../core/schema'
 import { deleteWall, setWallLength, updateWall, wallLength } from '../core/walls'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
+import { requestDemolish, requestRestore } from './demolish'
+
+const STATUS_LABELS: Record<Wall['status'], string> = {
+  existing: 'Existant',
+  demolished: 'Démoli (cassé dans le projet)',
+  new: 'Nouveau (ajouté dans le projet)',
+}
 
 const STRUCTURES: { value: WallStructure; label: string }[] = [
   { value: 'unknown', label: 'Inconnu' },
@@ -21,7 +28,11 @@ export function WallProperties({ wall }: { wall: Wall }) {
   return (
     <section aria-labelledby="wall-props-title" className="panel-section">
       <h2 id="wall-props-title">Mur {wall.id}</h2>
-      <p className="hint">Longueur sur l’axe : {formatLength(length, unit)}</p>
+      <p className="hint">
+        État : <strong data-testid="wall-status">{STATUS_LABELS[wall.status]}</strong>
+        <br />
+        Longueur sur l’axe : {formatLength(length, unit)}
+      </p>
       <LengthField id="wall-length" label="Longueur" mm={length} unit={unit} onCommit={(v) => res(apply((p) => setWallLength(p, wall.id, v)))} />
       <LengthField id="wall-thickness" label="Épaisseur" mm={wall.thickness} unit={unit} onCommit={(v) => res(apply((p) => updateWall(p, wall.id, { thickness: v })))} />
       <LengthField id="wall-height" label="Hauteur" mm={wall.height} unit={unit} onCommit={(v) => res(apply((p) => updateWall(p, wall.id, { height: v })))} />
@@ -41,9 +52,21 @@ export function WallProperties({ wall }: { wall: Wall }) {
         <span className="help">Dans le doute, laisse « Inconnu ». L’application ne peut pas savoir si un mur est porteur.</span>
       </div>
       <div className="row">
-        <button type="button" className="btn" onClick={() => setTool('split')}>
-          Couper
-        </button>
+        {wall.status === 'existing' && (
+          <button type="button" className="btn" onClick={() => requestDemolish(wall.id)}>
+            Casser
+          </button>
+        )}
+        {wall.status === 'demolished' && (
+          <button type="button" className="btn" onClick={() => requestRestore(wall.id)}>
+            Restaurer
+          </button>
+        )}
+        {wall.status !== 'demolished' && (
+          <button type="button" className="btn" onClick={() => setTool('split')}>
+            Couper
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-danger"
@@ -54,7 +77,10 @@ export function WallProperties({ wall }: { wall: Wall }) {
           Supprimer
         </button>
       </div>
-      <p className="hint">« Supprimer » corrige une erreur de dessin. Pour casser un mur pendant les travaux, l’outil Casser arrivera à l’étape 4.</p>
+      <p className="hint">
+        « Casser » prévoit une démolition : le mur reste en pointillés sur le plan et une ligne de travaux est ajoutée au budget. « Supprimer » corrige
+        seulement une erreur de dessin. Pour ne casser qu’une partie du mur, coupe-le d’abord.
+      </p>
     </section>
   )
 }

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type { Vec } from '../core/geometry'
 import type { ViewKind } from '../core/rooms'
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'measure' | 'calibrate'
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate'
 
 export type Selection =
   | { kind: 'wall'; id: string }
@@ -11,8 +11,6 @@ export type Selection =
   | { kind: 'room'; key: string; at: Vec }
   | null
 
-/** Vue affichée. Le choix Existant / Projet arrive à l'étape 4 ; d'ici là on trace l'existant. */
-export const CURRENT_VIEW: ViewKind = 'existing'
 
 /** Affichage de la zone centrale (docs/INTERFACE.md). */
 export type Layout = '2d' | '3d' | 'split'
@@ -22,6 +20,10 @@ export type CameraMode = { kind: 'orbit' } | { kind: 'inside'; at: Vec }
 
 type EditorState = {
   tool: Tool
+  /** État affiché : Existant (avant travaux) ou Projet (après travaux). */
+  view: ViewKind
+  /** Mur en attente de confirmation avant d'être cassé (avertissement mur porteur). */
+  confirmDemolish: string | null
   layout: Layout
   camera: CameraMode
   /** Vue d'ensemble : cacher les murs entre la caméra et le centre de la vue. */
@@ -40,6 +42,8 @@ type EditorState = {
   message: { text: string; id: number } | null
   setTool: (t: Tool) => void
   setLayout: (l: Layout) => void
+  setView: (v: ViewKind) => void
+  setConfirmDemolish: (wallId: string | null) => void
   setCamera: (c: CameraMode) => void
   setHideNearWalls: (v: boolean) => void
   select: (s: Selection) => void
@@ -57,6 +61,8 @@ let messageId = 0
 
 export const useEditorStore = create<EditorState>((set) => ({
   tool: 'select',
+  view: 'existing',
+  confirmDemolish: null,
   layout: '2d',
   camera: { kind: 'orbit' },
   hideNearWalls: true,
@@ -70,6 +76,9 @@ export const useEditorStore = create<EditorState>((set) => ({
   setTool: (tool) => set({ tool, draftFrom: null, typed: '', measure: [], calibration: [], ...(tool === 'calibrate' ? { selection: null } : {}) }),
   select: (selection) => set({ selection }),
   setLayout: (layout) => set({ layout }),
+  // Changer d'état efface la sélection : un mur cassé ou ajouté n'existe pas dans l'autre vue.
+  setView: (view) => set({ view, selection: null, draftFrom: null, typed: '' }),
+  setConfirmDemolish: (confirmDemolish) => set({ confirmDemolish }),
   setCamera: (camera) => set({ camera }),
   setHideNearWalls: (hideNearWalls) => set({ hideNearWalls }),
   setDraft: (draftFrom) => set({ draftFrom, typed: '' }),
@@ -79,5 +88,5 @@ export const useEditorStore = create<EditorState>((set) => ({
   setCalibration: (calibration) => set({ calibration }),
   notify: (text) => set({ message: { text, id: ++messageId } }),
   clearMessage: () => set({ message: null }),
-  reset: () => set({ tool: 'select', layout: '2d', camera: { kind: 'orbit' }, selection: null, draftFrom: null, typed: '', measure: [], calibration: [], message: null }),
+  reset: () => set({ tool: 'select', view: 'existing', confirmDemolish: null, layout: '2d', camera: { kind: 'orbit' }, selection: null, draftFrom: null, typed: '', measure: [], calibration: [], message: null }),
 }))

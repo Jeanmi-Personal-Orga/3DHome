@@ -21,7 +21,7 @@ export function BackgroundPanel({ project }: { project: Project }) {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const setBg = (patch: Partial<NonNullable<Project['background']>> | null) =>
-    apply((p) => ({ ok: true, project: { ...p, background: patch === null ? null : p.background && { ...p.background, ...patch } }, value: null }))
+    apply((p) => ({ ok: true, project: { ...p, background: patch === null ? null : p.background && { ...p.background, ...patch } }, value: null }), { anyView: true })
 
   const upload = async (file: File) => {
     setBusy(true)
@@ -31,7 +31,7 @@ export function BackgroundPanel({ project }: { project: Project }) {
         ok: true,
         project: { ...p, background: { imageId: id, mmPerPixel: DEFAULT_MM_PER_PIXEL, x: 0, y: 0, opacity: 0.5, locked: false } },
         value: null,
-      }))
+      }), { anyView: true })
       setTool('calibrate')
       notify('Image importée. Clique deux points dont tu connais la distance réelle pour la mettre à l’échelle.')
     } catch (e) {
@@ -126,7 +126,7 @@ function CalibrationSteps({ project, points }: { project: Project; points: { x: 
     const r = apply((p) => {
       const c = calibrate(p.background!, points[0]!, points[1]!, real)
       return c.ok ? { ok: true, project: { ...p, background: c.background }, value: null } : c
-    })
+    }, { anyView: true })
     if (!r.ok) return notify(r.reason)
     setText('')
     setTool('select')
