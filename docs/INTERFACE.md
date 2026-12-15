@@ -39,7 +39,7 @@ La vue Existant est en lecture seule une fois qu'un mur a été démoli ou ajout
 
 ## Panneau de gauche
 
-Deux sections repliables, **Outils** et **Catalogue**. Dans le catalogue, chaque catégorie (ensembles, pièces, « Mes produits ») se replie aussi ; une recherche ouvre les catégories qui ont des résultats. L'état ouvert ou fermé est une préférence d'affichage, gardée par le navigateur et non dans le projet. Les raccourcis clavier des outils restent actifs quand la section Outils est fermée.
+Trois sections repliables, **Outils**, **Électricité et eau** et **Catalogue**. Dans le catalogue, chaque catégorie (ensembles, pièces, « Mes produits ») se replie aussi ; une recherche ouvre les catégories qui ont des résultats. L'état ouvert ou fermé est une préférence d'affichage, gardée par le navigateur et non dans le projet. Les raccourcis clavier des outils restent actifs quand la section Outils est fermée.
 
 Choisir un objet ou un ensemble du catalogue active la pose : un aperçu suit le curseur, accroché comme il le sera ; un clic pose, Échap annule. Poser un meuble passe en vue Projet.
 
@@ -54,6 +54,7 @@ Choisir un objet ou un ensemble du catalogue active la pose : un aperçu suit le
 | Couper | C | Clic sur le mur à diviser |
 | Casser | K | Clic sur un mur, confirmation si besoin |
 | Mesurer | L | Deux clics, rien n'est enregistré |
+| Électricité et eau | E | Pose le type choisi dans la section « Électricité et eau » (prise par défaut) ; un aperçu suit le curseur, accroché au mur |
 
 Aussi : `Ctrl+Z`, `Ctrl+Maj+Z`, `Ctrl+D` dupliquer, `R` tourner de 90°, `Suppr` supprimer, espace maintenu pour déplacer la vue, molette pour zoomer. Sur Mac, `Cmd` remplace `Ctrl`. Les raccourcis sont inactifs pendant la saisie dans un champ.
 
@@ -81,12 +82,18 @@ Sur le plan, en haut à droite : zoomer, dézoomer, recentrer, un bouton qui aff
 | Meuble | Vue de dessus, trait épais du côté avant (le dos va contre le mur) |
 | Meuble posé en hauteur | Contour en pointillés, plus transparent |
 | Objet en conflit | Contour orange et icône |
+| Point électrique | Cercle avec son repère (P, PS, I, L, R) |
+| Point d'eau | Carré avec son repère (E, Év) |
+| Point à créer | Bleu |
+| Point déposé | Rouge, en pointillés, barré |
 
 Ne jamais compter sur la couleur seule.
 
 ## Panneaux
 
 **Propriétés d'un mur :** longueur, épaisseur, hauteur, structure, couleur ; boutons Couper, Casser ou Restaurer, Supprimer. Modifier la longueur déplace le nœud `b`, et les murs reliés suivent.
+
+**Propriétés d'un point électrique ou d'eau :** état, type, hauteur depuis le sol, prix de la création ou de la dépose (vide = à renseigner), « Même prix pour N autres … sans prix », Déposer ou Garder (vue Projet), Supprimer.
 
 **Propriétés d'un objet :** nom, dimensions, rotation, hauteur de pose, prix, lien, « Je l'ai déjà ».
 
@@ -104,7 +111,7 @@ Ne jamais compter sur la couleur seule.
 
 **Importer une liste (CSV)** : sous le catalogue, avec un lien « Modèle à remplir » qui télécharge un fichier prêt pour Excel. Le fichier choisi ouvre un aperçu : nombre de produits à ajouter, produits déjà présents ignorés, lignes à corriger avec leur numéro et la raison, tableau des produits (dimensions, prix ou « à renseigner »). « Ajouter N produits » les range dans « Mes produits » en une seule opération ; « Annuler » ou Échap ne change rien. Un fichier sans les colonnes obligatoires est refusé par un message.
 
-**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
+**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
 
 ## Imprimer et capturer
 

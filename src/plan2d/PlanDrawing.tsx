@@ -9,6 +9,8 @@ import { computeRooms, wallsOfView, type ViewKind } from '../core/rooms'
 import { productOf } from '../core/furniture'
 import type { Project } from '../core/schema'
 import { ItemShape, OpeningShape, toPath } from './PlanView'
+import { FittingShape } from './FittingShape'
+import { fittingsOfView } from '../core/fittings'
 
 const MARGIN_MM = 600
 
@@ -75,6 +77,9 @@ export function PlanDrawing({ project, view, widthPx, ratio, className }: { proj
                     {formatArea(r.area)}
                   </text>
                 </g>
+              ))}
+              {fittingsOfView(project, view).map((f) => (
+                <FittingShape key={f.id} fitting={f} px={px} plain />
               ))}
             </svg>
           )}

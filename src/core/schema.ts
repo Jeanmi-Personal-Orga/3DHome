@@ -5,7 +5,7 @@ const mm = z.number().int()
 const cents = z.number().int()
 const id = z.string().min(1)
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export const nodeSchema = z.object({ id, x: mm, y: mm })
 
@@ -75,6 +75,22 @@ export const workSchema = z.object({
   wallId: z.string().nullable(),
 })
 
+/** Point électrique ou d'eau (version 2). */
+export const FITTING_KINDS = ['socket', 'socket-special', 'switch', 'light', 'network', 'water-supply', 'drain'] as const
+
+export const fittingSchema = z.object({
+  id,
+  kind: z.enum(FITTING_KINDS),
+  x: mm,
+  y: mm,
+  /** Hauteur du point au-dessus du sol. */
+  height: mm.nonnegative(),
+  /** Existant ; à créer (travaux) ; déposé (travaux, gardé et barré dans la vue Projet). */
+  status: z.enum(['existing', 'new', 'removed']),
+  /** Prix du travail (création ou dépose), en centimes TTC ; `null` : à renseigner. Sans objet pour un point existant. */
+  price: cents.nonnegative().nullable(),
+})
+
 export const backgroundSchema = z.object({
   imageId: id,
   mmPerPixel: z.number().positive(),
@@ -103,6 +119,7 @@ export const projectSchema = z
     products: z.array(productSchema),
     items: z.array(itemSchema),
     works: z.array(workSchema),
+    fittings: z.array(fittingSchema),
   })
   .superRefine((p, ctx) => {
     // Cohérence des références : un fichier abîmé doit être refusé, jamais « réparé » en silence.
@@ -122,6 +139,7 @@ export const projectSchema = z
     dup(p.products, 'Produits')
     dup(p.items, 'Objets')
     dup(p.works, 'Travaux')
+    dup(p.fittings, 'Points électriques et d’eau')
     for (const w of p.walls) {
       if (!nodeIds.has(w.a) || !nodeIds.has(w.b))
         ctx.addIssue({ code: 'custom', message: `Le mur « ${w.id} » relie un nœud inconnu` })
@@ -144,6 +162,8 @@ export type RoomLabel = z.infer<typeof roomLabelSchema>
 export type Product = z.infer<typeof productSchema>
 export type Item = z.infer<typeof itemSchema>
 export type Work = z.infer<typeof workSchema>
+export type Fitting = z.infer<typeof fittingSchema>
+export type FittingKind = Fitting['kind']
 export type WallStatus = Wall['status']
 export type WallStructure = Wall['structure']
 
@@ -151,9 +171,28 @@ export const PROJECT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 export type ParseResult = { ok: true; project: Project } | { ok: false; errors: string[] }
 
-/** Valide un projet chargé ; renvoie des messages lisibles en cas d'échec. */
+/**
+ * Migrations : chaque fonction fait passer un projet d'une version à la suivante (docs/DONNEES.md, « Versions »).
+ * Elles n'enlèvent rien et n'inventent aucune valeur : elles ajoutent seulement ce que la version suivante exige.
+ */
+const MIGRATIONS: Record<number, (p: Record<string, unknown>) => Record<string, unknown>> = {
+  // 1 → 2 : points électriques et d'eau, aucun au départ.
+  1: (p) => ({ ...p, schemaVersion: 2, fittings: [] }),
+}
+
+/** Fait passer un projet lu d'une version antérieure à la version actuelle ; le reste est laissé tel quel. */
+export function migrateProject(data: unknown): unknown {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return data
+  let p = data as Record<string, unknown>
+  while (typeof p.schemaVersion === 'number' && p.schemaVersion < SCHEMA_VERSION && MIGRATIONS[p.schemaVersion]) {
+    p = MIGRATIONS[p.schemaVersion]!(p)
+  }
+  return p
+}
+
+/** Valide un projet chargé, après migration ; renvoie des messages lisibles en cas d'échec. */
 export function parseProject(data: unknown): ParseResult {
-  const r = projectSchema.safeParse(data)
+  const r = projectSchema.safeParse(migrateProject(data))
   if (r.success) return { ok: true, project: r.data }
   return {
     ok: false,
@@ -176,5 +215,6 @@ export function createEmptyProject(id: string, name: string, now: string): Proje
     products: [],
     items: [],
     works: [],
+    fittings: [],
   }
 }

@@ -2,6 +2,7 @@
  * Casser, restaurer, chiffrer (docs/DONNEES.md, « Coûts » et « Démolition »).
  * Argent en centimes entiers. Un prix inconnu vaut `null`, jamais 0 (CLAUDE.md, règle 5).
  */
+import { fittingLines, type FittingLine } from './fittings'
 import { nextId } from './ids'
 import type { Project, Work } from './schema'
 import { getWall, type Result } from './walls'
@@ -105,7 +106,7 @@ export type FurnitureLine = {
 
 export type WorkLine = { kind: 'work'; work: Work; amount: number | null }
 
-export type BudgetLine = FurnitureLine | WorkLine
+export type BudgetLine = FurnitureLine | WorkLine | FittingLine
 
 export type Budget = {
   furniture: number
@@ -137,6 +138,8 @@ export function computeBudget(p: Project): Budget {
   for (const work of p.works) {
     lines.push({ kind: 'work', work, amount: work.unitPrice === null ? null : Math.round(work.quantity * work.unitPrice) })
   }
+  // Points électriques et d'eau à créer ou à déposer : des travaux.
+  lines.push(...fittingLines(p))
   let furniture = 0
   let works = 0
   let missingCount = 0
@@ -173,6 +176,7 @@ export function budgetCsv(p: Project, b: Budget = computeBudget(p)): string {
   }
   for (const l of b.lines) {
     if (l.kind === 'work') rows.push(['Travaux', l.work.label, qty(l.work.quantity), UNIT_LABELS[l.work.unit], euros(l.work.unitPrice), euros(l.amount), missing(l.amount)])
+    if (l.kind === 'fitting') rows.push(['Travaux', l.label, qty(l.quantity), 'unité', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
   }
   rows.push([])
   rows.push(['Sous-total', 'Mobilier et équipement', '', '', '', euros(b.furniture), ''])

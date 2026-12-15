@@ -4,6 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { CATALOG, ROOM_LABELS, SETS, type CatalogRoom } from '../core/catalog'
+import { FITTING_KIND_ORDER, FITTINGS } from '../core/fittings'
 import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
 import { usePreference } from '../ui/usePreference'
@@ -30,6 +31,7 @@ const TOOL_HELP: Partial<Record<Tool, string>> = {
   demolish: 'Clique sur un mur pour le casser. Il reste en pointillés sur le plan et une ligne de travaux est ajoutée. Pour n’en casser qu’une partie, coupe-le d’abord.',
   measure: 'Clique deux points pour mesurer une distance. Rien n’est enregistré. Échap pour effacer.',
   calibrate: 'Mise à l’échelle : suis les étapes dans le panneau de droite.',
+  fitting: 'Clique près d’un mur : le point se pose sur sa face, du côté du clic. Un point lumineux se pose où tu cliques. En vue Projet, il est « à créer » et compte dans les travaux.',
   place: 'Clique sur le plan pour poser. Près d’un mur, l’objet se met dos au mur. Alt : sans accrochage. Échap : annuler.',
 }
 
@@ -81,7 +83,8 @@ const cm = (mm: number) => Math.round(mm / 10)
 export function Sidebar({ project }: { project: Project }) {
   const tool = useEditorStore((s) => s.tool)
   const placing = useEditorStore((s) => s.placing)
-  const { setTool, startPlacing } = useEditorStore.getState()
+  const fittingKind = useEditorStore((s) => s.fittingKind)
+  const { setTool, startPlacing, setFittingKind } = useEditorStore.getState()
   const [query, setQuery] = useState('')
   const q = fold(query.trim())
   const match = (name: string) => !q || fold(name).includes(q)
@@ -112,6 +115,29 @@ export function Sidebar({ project }: { project: Project }) {
           ))}
         </div>
         {tool === 'wall' ? <WallTracing project={project} /> : <WallTracing project={project} proposalsOnly />}
+      </Section>
+
+      <Section id="fittings" title="Électricité et eau" level="main" initial={false}>
+        {(['electricity', 'water'] as const).map((group) => (
+          <div key={group} className="fold-list" role="group" aria-label={group === 'electricity' ? 'Électricité' : 'Eau'}>
+            {FITTING_KIND_ORDER.filter((k) => FITTINGS[k].group === group).map((k) => (
+              <button
+                key={k}
+                type="button"
+                className="btn tool"
+                aria-pressed={tool === 'fitting' && fittingKind === k}
+                onClick={() => setFittingKind(k)}
+                data-testid={`fitting-kind-${k}`}
+              >
+                {FITTINGS[k].label}
+                <span className={`fitting-mark ${group}`} aria-hidden="true">
+                  {FITTINGS[k].mark}
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+        <p className="hint">Les prix se renseignent dans les propriétés de chaque point. Aucun prix n’est proposé par défaut.</p>
       </Section>
 
       <Section id="catalog" title="Catalogue" level="main" initial>

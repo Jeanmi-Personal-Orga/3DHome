@@ -19,6 +19,8 @@ import { useImageWalls } from './imageWalls'
 import { snapToImage, toPlan } from '../core/detect'
 import { autoTracing } from '../panels/WallTracing'
 import { useChoicePreference, usePreference } from '../ui/usePreference'
+import { addFitting, fittingsOfView, moveFitting, placeOnWall } from '../core/fittings'
+import { FittingShape } from './FittingShape'
 import { DEFAULT_GRID_STEP, GRID_LABELS, GRID_STEPS, gridLines } from './grid'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
@@ -56,12 +58,14 @@ type Drag =
   | { kind: 'opening'; id: string; grab: number; end: () => void }
   | { kind: 'background'; from: Vec; start: Vec; end: () => void }
   | { kind: 'item'; id: string; grab: Vec; end: () => void }
+  | { kind: 'fitting'; id: string; grab: Vec; end: () => void }
 
 export function PlanView() {
   const project = useProjectStore((s) => s.project)!
   const apply = useProjectStore((s) => s.apply)
   const tool = useEditorStore((s) => s.tool)
   const viewKind = useEditorStore((s) => s.view)
+  const fittingKind = useEditorStore((s) => s.fittingKind)
   const selection = useEditorStore((s) => s.selection)
   const draftFrom = useEditorStore((s) => s.draftFrom)
   const typed = useEditorStore((s) => s.typed)
@@ -366,6 +370,12 @@ export function PlanView() {
         else select({ kind: 'opening', id: r.value.openingId })
         return
       }
+      case 'fitting': {
+        const r = apply((p) => addFitting(p, fittingKind, pt, viewKind))
+        if (!r.ok) return notify(r.reason)
+        select({ kind: 'fitting', id: r.value.fittingId })
+        return
+      }
       case 'demolish': {
         const wallId = attr(e, 'data-wall-id')
         if (!wallId) return notify('Clique sur un mur pour le casser.')
@@ -392,6 +402,14 @@ export function PlanView() {
           const o = project.openings.find((x) => x.id === openingId)!
           select({ kind: 'opening', id: openingId })
           dragRef.current = { kind: 'opening', id: openingId, grab: offsetAlongWall(project, o.wallId, pt) - o.offset, end: history.beginGesture().end }
+          capture()
+          return
+        }
+        const fittingId = attr(e, 'data-fitting-id')
+        if (fittingId) {
+          const f = project.fittings.find((x) => x.id === fittingId)!
+          select({ kind: 'fitting', id: fittingId })
+          dragRef.current = { kind: 'fitting', id: fittingId, grab: sub(pt, f), end: history.beginGesture().end }
           capture()
           return
         }
@@ -434,6 +452,9 @@ export function PlanView() {
       apply((p) => moveNode(p, d.nodeId, s.point))
     } else if (d.kind === 'item') {
       apply((p) => moveItem(p, d.id, sub(pt, d.grab), { tolerance: placeTolerance, disabled: e.altKey }))
+    } else if (d.kind === 'fitting') {
+      // Alt : sans accrochage au mur (comme pour les meubles).
+      apply((p) => moveFitting(p, d.id, sub(pt, d.grab), viewKind, e.altKey))
     } else if (d.kind === 'opening') {
       apply((p) => {
         const o = p.openings.find((x) => x.id === d.id)!
@@ -477,6 +498,13 @@ export function PlanView() {
   const unit = project.settings.displayUnit
 
   // Aperçu de l'ouverture sous le curseur, pour les outils Porte et Fenêtre.
+  const fittings = useMemo(() => fittingsOfView(project, viewKind), [project, viewKind])
+  const fittingGhost = useMemo(() => {
+    if (tool !== 'fitting' || !cursor) return null
+    const { point } = placeOnWall(project, viewKind, fittingKind, cursor)
+    return { id: 'ghost', kind: fittingKind, ...point, height: 0, status: viewKind === 'project' ? ('new' as const) : ('existing' as const), price: null }
+  }, [tool, cursor, project, viewKind, fittingKind])
+
   const ghost = useMemo((): { wall: Wall; opening: Opening } | null => {
     if ((tool !== 'door' && tool !== 'window') || !hoverWall || !cursor) return null
     const wall = visibleWalls.find((w) => w.id === hoverWall)
@@ -717,6 +745,18 @@ export function PlanView() {
                 </Label>
               </g>
             ))}
+          </g>
+
+          {/* Points électriques et d'eau (les deux vues ; les déposés restent barrés dans la vue Projet), au-dessus des noms de pièces */}
+          <g pointerEvents={tool === 'select' ? 'auto' : 'none'}>
+            {fittings.map((f) => (
+              <FittingShape key={f.id} fitting={f} px={px} selected={selection?.kind === 'fitting' && selection.id === f.id} />
+            ))}
+            {fittingGhost && (
+              <g opacity={0.6} pointerEvents="none" data-testid="fitting-ghost">
+                <FittingShape fitting={fittingGhost} px={px} plain />
+              </g>
+            )}
           </g>
 
           {/* Extrémité libre la plus proche d'un autre mur : pièce sans doute pas fermée */}

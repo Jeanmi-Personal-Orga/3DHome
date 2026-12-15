@@ -102,7 +102,10 @@ p { margin: 0; }
 .topbar .spacer { flex: 1; }
 .sidebar { border-right: 1px solid var(--border); padding: var(--s-md); display: flex; flex-direction: column; gap: var(--s-sm); background: var(--bg-soft); overflow-y: auto; }
 .sidebar h2, .panel h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-3); font-weight: 600; margin-bottom: var(--s-xs); }
-.tool { justify-content: flex-start; width: 100%; }
+.tool { justify-content: flex-start; width: 100%; text-align: left; }
+.fitting-mark { margin-left: auto; min-width: 22px; height: 22px; padding: 0 4px; display: inline-grid; place-items: center; font: 700 11px var(--font-sans); color: var(--ink); border: 1.5px solid var(--ink); background: #fff; }
+.fitting-mark.electricity { border-radius: 11px; }
+.fitting-mark.water { border-radius: 3px; }
 .tool kbd { margin-left: auto; font: 500 12px var(--font-sans); color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; background: var(--bg); }
 .tool[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tool[aria-pressed='true'] kbd { color: var(--accent); }

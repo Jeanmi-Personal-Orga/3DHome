@@ -3,9 +3,9 @@ import { create } from 'zustand'
 import type { Vec } from '../core/geometry'
 import type { Band } from '../core/detect'
 import type { ViewKind } from '../core/rooms'
-import type { Product } from '../core/schema'
+import type { FittingKind, Product } from '../core/schema'
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate' | 'place'
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate' | 'place' | 'fitting'
 
 /** Ce que l'outil Poser met sur le plan au prochain clic. */
 export type Placing = { kind: 'catalog'; key: string } | { kind: 'library'; product: Product } | { kind: 'set'; key: string } | { kind: 'product'; productId: string }
@@ -15,6 +15,7 @@ export type Selection =
   | { kind: 'opening'; id: string }
   | { kind: 'room'; key: string; at: Vec }
   | { kind: 'item'; id: string }
+  | { kind: 'fitting'; id: string }
   | null
 
 
@@ -55,8 +56,11 @@ type EditorState = {
   proposalOpenings: boolean
   /** Objet ou ensemble en attente de pose (outil Poser). */
   placing: Placing | null
+  /** Type posé par l'outil « Électricité et eau ». */
+  fittingKind: FittingKind
   message: { text: string; id: number } | null
   setTool: (t: Tool) => void
+  setFittingKind: (k: FittingKind) => void
   setLayout: (l: Layout) => void
   setWallMode: (m: 'manual' | 'auto') => void
   setProposals: (bands: Band[] | null) => void
@@ -99,9 +103,11 @@ export const useEditorStore = create<EditorState>((set) => ({
   selectedProposal: null,
   proposalOpenings: true,
   placing: null,
+  fittingKind: 'socket',
   message: null,
   setTool: (tool) =>
     set({ tool, draftFrom: null, typed: '', measure: [], calibration: [], ...(tool === 'place' ? {} : { placing: null }), ...(tool === 'calibrate' ? { selection: null } : {}) }),
+  setFittingKind: (fittingKind) => set({ fittingKind, tool: 'fitting', draftFrom: null, typed: '', measure: [], calibration: [], placing: null }),
   startPlacing: (placing) =>
     set((s) => ({ tool: 'place', placing, draftFrom: null, typed: '', measure: [], calibration: [], selection: null, ...(s.view === 'project' ? {} : { view: 'project' as const }) })),
   select: (selection) => set({ selection, ...(selection ? { selectedProposal: null } : {}) }),

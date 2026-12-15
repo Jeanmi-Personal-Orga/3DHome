@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "appartement-test",
   "name": "Appartement de test",
   "updatedAt": "2026-12-15T10:00:00.000Z",
@@ -56,5 +56,6 @@
   ],
   "works": [
     { "id": "t1", "label": "Peinture (prix fictif)", "unit": "m2", "quantity": 40, "unitPrice": 1200, "wallId": null }
-  ]
+  ],
+  "fittings": []
 }

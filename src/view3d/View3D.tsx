@@ -12,6 +12,7 @@ import { computeSolids, prismTriangles, toWorld, type Pane, type WallSolid } fro
 import { computeRooms, wallsOfView, type Room } from '../core/rooms'
 import type { Item, Product, Project } from '../core/schema'
 import { productOf } from '../core/furniture'
+import { FITTINGS } from '../core/fittings'
 import { itemParts, type Tone } from '../core/furniture3d'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
@@ -414,6 +415,7 @@ function Model({ project }: { project: Project }) {
         <PaneMesh key={p.openingId} pane={p} material={selection?.kind === 'opening' && selection.id === p.openingId ? materials.selectedGlass : materials.glass} />
       ))}
       {view === 'project' && <Furniture project={project} selectedId={selection?.kind === 'item' ? selection.id : null} />}
+      <Fittings project={project} view={view} selectedId={selection?.kind === 'fitting' ? selection.id : null} />
     </group>
   )
 }
@@ -589,6 +591,43 @@ function Furniture({ project, selectedId }: { project: Project; selectedId: stri
       {project.items.map((i) => (
         <FurnitureMesh key={i.id} item={i} product={productOf(project, i)} selected={i.id === selectedId} kit={kit} />
       ))}
+    </group>
+  )
+}
+
+/**
+ * Points électriques et d'eau : petit boîtier à sa hauteur, à moitié dans le mur ; point lumineux sous le plafond.
+ * En 3D, la vue Projet montre l'état après travaux : un point déposé n'y est plus.
+ */
+function Fittings({ project, view, selectedId }: { project: Project; view: 'existing' | 'project'; selectedId: string | null }) {
+  const kit = useFurnitureKit()
+  const shown = project.fittings.filter((f) => (view === 'project' ? f.status !== 'removed' : f.status !== 'new'))
+  return (
+    <group>
+      {shown.map((f) => {
+        const info = FITTINGS[f.kind]
+        const light = f.kind === 'light'
+        // Un peu plus grands que nature, pour rester visibles en vue d'ensemble.
+        const size = light ? 0.2 : 0.1
+        const [x, , z] = toWorld(f, 0)
+        const y = (light ? f.height - 60 : f.height) / 1000
+        const color = f.id === selectedId ? '#2f5d50' : info.group === 'water' ? '#5b7fa6' : light ? '#f6e7b0' : '#f7f6f2'
+        return (
+          <mesh
+            key={f.id}
+            userData={{ fittingId: f.id }}
+            geometry={light ? kit.sphere : kit.box}
+            material={kit.material(color, false)}
+            position={[x, y, z]}
+            scale={[size, light ? size / 2 : size, size]}
+            onClick={(e) => {
+              if (!isClick(e)) return
+              e.stopPropagation()
+              useEditorStore.getState().select({ kind: 'fitting', id: f.id })
+            }}
+          />
+        )
+      })}
     </group>
   )
 }

@@ -117,6 +117,17 @@ Ajout demandé le 15/12/2026. Comparer côte à côte deux à quatre versions d'
 - [x] L'écart de chaque total avec la première variante est affiché, et le total le plus bas est signalé (seulement si tous les totaux sont complets)
 - [x] La comparaison ne modifie aucun projet et s'imprime sur des pages A4
 
+## Étape 10 : Électricité et eau
+
+Ajout demandé le 15/12/2026. Placer sur le plan les points électriques (prises, prises spécialisées, interrupteurs, points lumineux, prises réseau) et les points d'eau (arrivées, évacuations), et chiffrer ceux qu'on crée ou qu'on dépose. Nouveau format de projet (version 2) avec migration.
+
+- [x] Un projet de la version 1 s'ouvre sans perte (migration vers la version 2) ; son fichier d'origine reste dans les versions précédentes
+- [x] L'outil « Électricité et eau » pose chaque type de point ; un point mural s'accroche à la face du mur le plus proche, un point lumineux reste où on clique
+- [x] Posé en vue Projet, un point est « à créer » ; un point existant peut être « déposé » en vue Projet (barré, gardé) ; « Supprimer » corrige une erreur de saisie
+- [x] Chaque point à créer ou à déposer a un prix, inconnu par défaut ; le budget les regroupe par type et par prix dans les Travaux ; un prix inconnu rend le total provisoire
+- [x] Chaque type a son symbole sur le plan (jamais la couleur seule) et apparaît en 3D à sa hauteur
+- [x] Les variantes, l'impression et l'export CSV comptent ces points
+
 ## Idées pour plus tard
 
-Plusieurs étages, import de modèles GLB personnels, circuits électriques et points d'eau, détection automatique des noms de pièces et des murs en biais.
+Plusieurs étages, import de modèles GLB personnels, tracé des circuits et des canalisations, détection automatique des noms de pièces et des murs en biais.

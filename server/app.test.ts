@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { serve } from '@hono/node-server'
 import type { AddressInfo } from 'node:net'
 import fixture from '../fixtures/appartement-test.json'
+import fixtureV1 from '../fixtures/appartement-test-v1.json'
 import { createApp } from './app'
 import { KEPT_VERSIONS } from './storage'
 
@@ -73,6 +74,21 @@ describe('API des projets', () => {
     expect(get.status).toBe(422)
     expect((await put('appartement-test', fixture)).status).toBe(409)
     expect(await readFile(file, 'utf8')).toBe('{ abîmé')
+  })
+})
+
+describe('migration', () => {
+  it('un fichier de la version 1 s’ouvre en version 2 ; au premier enregistrement, l’original reste dans les versions', async () => {
+    await mkdir(join(dir, 'projects'), { recursive: true })
+    await writeFile(join(dir, 'projects', 'appartement-test.json'), JSON.stringify(fixtureV1))
+    const opened = await (await app.request('/api/projects/appartement-test', { headers: local })).json()
+    expect(opened).toEqual(fixture)
+    // Le fichier n'est pas réécrit à la simple lecture.
+    expect(JSON.parse(await readFile(join(dir, 'projects', 'appartement-test.json'), 'utf8')).schemaVersion).toBe(1)
+    expect((await put('appartement-test', opened)).status).toBe(200)
+    const versions = await readdir(join(dir, 'projects', '.versions', 'appartement-test'))
+    expect(versions).toHaveLength(1)
+    expect(JSON.parse(await readFile(join(dir, 'projects', '.versions', 'appartement-test', versions[0]!), 'utf8'))).toEqual(fixtureV1)
   })
 })
 

@@ -20,7 +20,7 @@ export function PrintSheet({ project, view, onClose }: { project: Project; view:
 
   const total = rooms.reduce((s, r) => s + r.area, 0)
   const furniture = budget.lines.filter((l) => l.kind === 'furniture')
-  const works = budget.lines.filter((l) => l.kind === 'work')
+  const works = budget.lines.filter((l) => l.kind !== 'furniture')
   const money = (c: number | null) => (c === null ? 'à renseigner' : formatMoney(c))
 
   return (
@@ -47,6 +47,8 @@ export function PrintSheet({ project, view, onClose }: { project: Project; view:
           <PlanDrawing project={project} view={view} widthPx={PAGE_WIDTH_PX} ratio={150 / 277} className="print-plan" />
           <footer className="print-foot">
             Carreaux de 1 m. Surfaces intérieures au sol.{view === 'project' ? ' Murs nouveaux en bleu ; murs démolis retirés.' : ''}
+            {project.fittings.length > 0 &&
+              ` Points : cercle = électricité (P prise, PS prise spécialisée, I interrupteur, L point lumineux, R réseau), carré = eau (E arrivée, Év évacuation)${view === 'project' ? ' ; bleu = à créer, rouge barré = à déposer' : ''}.`}
           </footer>
         </section>
 
@@ -107,6 +109,13 @@ export function PrintSheet({ project, view, onClose }: { project: Project; view:
                       {String(l.work.quantity).replace('.', ',')} {UNIT_LABELS[l.work.unit]}
                     </td>
                     <td>{money(l.work.unitPrice)}</td>
+                    <td>{money(l.amount)}</td>
+                  </tr>
+                ) : l.kind === 'fitting' ? (
+                  <tr key={l.key}>
+                    <td>{l.label}</td>
+                    <td>{l.quantity}</td>
+                    <td>{money(l.unitPrice)}</td>
                     <td>{money(l.amount)}</td>
                   </tr>
                 ) : null,

@@ -7,13 +7,13 @@
 - 3D (three.js) : `X = x / 1000`, `Z = y / 1000`, `Y` = hauteur en mètres. Une rotation du plan de `r` degrés devient `-r` autour de Y.
 - Identifiants : chaînes uniques, stables.
 
-## Schéma (version 1)
+## Schéma (version 2)
 
 À écrire avec zod dans `src/core/schema.ts` ; les types TypeScript en sont déduits.
 
 ```ts
 type Project = {
-  schemaVersion: 1
+  schemaVersion: 2
   id: string
   name: string
   updatedAt: string            // ISO 8601
@@ -36,6 +36,7 @@ type Project = {
   products: Product[]
   items: Item[]
   works: Work[]
+  fittings: Fitting[]           // version 2
 }
 
 type Wall = {
@@ -98,9 +99,47 @@ type Work = {
   unitPrice: number | null     // centimes
   wallId: string | null        // rempli si la ligne vient d'une démolition
 }
+
+type Fitting = {               // point électrique ou d'eau (version 2)
+  id: string                   // « e1 », « e2 »…
+  kind: 'socket' | 'socket-special' | 'switch' | 'light' | 'network' | 'water-supply' | 'drain'
+  x: number; y: number         // sur la face du mur pour un point mural ; au plafond pour 'light'
+  height: number               // hauteur au-dessus du sol
+  status: 'existing' | 'new' | 'removed'
+  price: number | null         // centimes TTC du travail (création ou dépose) ; null : à renseigner
+}
 ```
 
 Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Supprimer un objet garde sa fiche dans « Mes produits », sauf si c'est une simple copie d'une entrée du catalogue (sans prix, lien, marque ni image) que plus aucun objet n'utilise. Les fichiers sont validés à l'ouverture ; un fichier invalide donne un message clair et n'est jamais écrasé.
+
+### Versions et migrations
+
+Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait passer de version en version jusqu'à la version actuelle (`migrateProject`), puis le valide. Une migration ajoute seulement ce que la version suivante exige ; elle n'enlève rien et n'invente aucune valeur (aucun prix). Le fichier n'est pas réécrit à la simple lecture ; au premier enregistrement, sa version d'origine reste dans les versions précédentes du projet. Une version inconnue (plus récente) est refusée.
+
+| De | Vers | Changement |
+|---|---|---|
+| 1 | 2 | Ajout de `fittings`, vide |
+
+`fixtures/appartement-test-v1.json` garde l'appartement de test au format 1 pour vérifier la migration.
+
+### Points électriques et d'eau
+
+| Type | Libellé | Repère | Hauteur par défaut |
+|---|---|---|---|
+| `socket` | Prise | P | 300 |
+| `socket-special` | Prise spécialisée (four, lave-linge…) | PS | 300 |
+| `switch` | Interrupteur | I | 1100 |
+| `light` | Point lumineux | L | hauteur des murs du projet (plafond) |
+| `network` | Prise réseau | R | 300 |
+| `water-supply` | Arrivée d'eau | E | 500 |
+| `drain` | Évacuation | Év | 400 |
+
+Ces hauteurs sont des valeurs de départ courantes, modifiables ; ce ne sont pas des règles de norme.
+
+- **Pose.** Un point mural s'accroche au mur le plus proche de l'état affiché, si son axe est à moins de 600 mm du clic : le point va sur la face du mur, du côté du clic. Sinon, ou pour un point lumineux, il reste où l'on clique. Alt pendant un déplacement : sans accrochage.
+- **Statut.** Posé en vue Projet : `new`. Posé en vue Existant : `existing`. Un point existant se dépose en vue Projet (`removed`) : il reste barré sur le plan et compte dans les travaux ; « Garder » annule la dépose et oublie son prix. « Supprimer » efface le point (erreur de saisie).
+- **Vues.** Existant : points `existing` et `removed`. Projet : tous sur le plan, les déposés barrés ; en 3D, la vue Projet n'a plus les déposés.
+- **Prix.** Un point existant ne coûte rien. Un point `new` ou `removed` a un prix, `null` au départ. « Même prix pour les autres » le recopie sur les points du même type et du même statut encore sans prix.
 
 ## Géométrie
 
@@ -150,7 +189,7 @@ Extruder le contour et percer les ouvertures. Le plus simple : découper chaque 
 
 ```
 mobilier = somme des prix des objets non possédés
-travaux  = somme de arrondi(quantity × unitPrice)
+travaux  = somme de arrondi(quantity × unitPrice) + somme des prix des points à créer ou à déposer
 total    = mobilier + travaux
 ```
 
@@ -158,6 +197,7 @@ total    = mobilier + travaux
 - Un prix `null` n'entre pas dans la somme et augmente `missingCount`. Un objet possédé n'y compte jamais.
 - `computeBudget(project)` renvoie `{ furniture, works, total, missingCount, lines }`.
 - Mobilier : une ligne par produit, avec le nombre de ses objets non possédés. `missingCount` compte les **lignes** sans prix : un produit sans prix posé deux fois est un seul prix à renseigner.
+- Points électriques et d'eau : des lignes de travaux, une par type, statut et prix (« Prises à créer × 3 »). Une ligne sans prix compte pour un prix à renseigner.
 - Export CSV pour Excel en français : UTF-8 avec BOM, séparateur `;`, virgule décimale sans séparateur de milliers, fins de ligne CRLF. Colonnes : Catégorie, Libellé, Quantité, Unité, Prix unitaire (€), Montant (€), Remarque ; puis les deux sous-totaux et le total.
 
 ### Démolition
