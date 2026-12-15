@@ -78,6 +78,8 @@ Ne jamais compter sur la couleur seule.
 
 **Catalogue :** recherche, catégories, ensembles, « Mes produits », « Ajouter depuis un lien ».
 
+**Importer une liste (CSV)** : sous le catalogue, avec un lien « Modèle à remplir » qui télécharge un fichier prêt pour Excel. Le fichier choisi ouvre un aperçu : nombre de produits à ajouter, produits déjà présents ignorés, lignes à corriger avec leur numéro et la raison, tableau des produits (dimensions, prix ou « à renseigner »). « Ajouter N produits » les range dans « Mes produits » en une seule opération ; « Annuler » ou Échap ne change rien. Un fichier sans les colonnes obligatoires est refusé par un message.
+
 **Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
 
 ## États à prévoir

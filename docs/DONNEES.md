@@ -200,6 +200,29 @@ Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l
 
 Les tests utilisent des pages HTML fictives dans `fixtures/`, jamais les vrais sites.
 
+## Import d'une liste de produits (CSV)
+
+L'utilisateur choisit un fichier CSV qu'il a préparé lui-même (tableur). Le fichier est lu dans le navigateur : aucun lien n'est ouvert, aucune sortie réseau. Les produits rejoignent « Mes produits » ; ils ne sont pas posés sur le plan.
+
+- Encodage UTF-8, avec ou sans BOM. Séparateur `;` (Excel en français) ou `,`, détecté sur la ligne d'en-tête. Guillemets doubles pour un champ qui contient le séparateur.
+- Première ligne : en-têtes, dans n'importe quel ordre, sans tenir compte des majuscules ni des accents. Les colonnes inconnues sont ignorées.
+
+| Colonne | Obligatoire | Contenu |
+|---|---|---|
+| `Nom` | oui | texte non vide |
+| `Largeur`, `Profondeur`, `Hauteur` | oui | nombre positif, virgule ou point ; en cm, ou dans l'unité indiquée dans l'en-tête (`Largeur (m)`) ou après la valeur (`80 cm`, `0,8 m`, `800 mm`) |
+| `Prix` | non | euros, `1 234,50` ou `1234.50 €` ; **vide = prix inconnu (`null`), jamais 0** |
+| `Date du prix` | non | `JJ/MM/AAAA` ou `AAAA-MM-JJ`, pas dans le futur ; sans date, un prix est daté du jour de l'import |
+| `Type` | non | nom d'un objet du catalogue (`Canapé`, `Lit double`…) ou sa catégorie (`sofa`) : il donne la forme 3D et la couleur par défaut ; sinon `other` (un bloc) |
+| `Lien` | non | adresse `http` ou `https` ; jamais ouverte par l'import |
+| `Marque` | non | texte |
+| `Couleur` | non | `#rrggbb` |
+
+- Chaque ligne est vérifiée seule. Une ligne fautive est signalée avec son numéro et la raison, et n'empêche pas les autres.
+- Un produit identique à un produit du projet (même nom, mêmes dimensions, même lien) n'est pas ajouté une seconde fois.
+- Aperçu obligatoire : rien n'est ajouté avant que l'utilisateur valide. L'ajout est une seule opération (un seul `Ctrl+Z`).
+- Au plus 1 000 lignes par fichier.
+
 ## Appartement de test
 
 `fixtures/appartement-test.json` : intérieur de 8,00 × 6,00 m, murs extérieurs de 200 mm, cloisons de 100 mm. Les prix sont fictifs.

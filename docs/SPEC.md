@@ -78,6 +78,7 @@ Pour un mur porteur, l'application ne propose aucun prix par défaut : la ligne 
 - L'utilisateur vérifie et corrige toujours avant d'ajouter.
 - Si la lecture échoue, le même formulaire s'ouvre vide, avec le lien conservé.
 - Chaque prix garde sa date. Au-delà de 30 jours, il est signalé « à vérifier » ; un bouton l'actualise, un produit à la fois.
+- Importer une liste de produits préparée par l'utilisateur (fichier CSV issu d'un tableur), avec aperçu et validation. Ce n'est pas une aspiration de catalogue : les données viennent de l'utilisateur.
 
 ### 6. Budget
 

@@ -206,7 +206,7 @@ p { margin: 0; }
 .dialog { border: none; border-radius: var(--radius-lg); padding: var(--s-lg); max-width: 560px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2); display: flex; flex-direction: column; gap: var(--s-md); }
 .dialog:not([open]) { display: none; }
 .dialog::backdrop { background: rgba(17, 24, 39, 0.4); }
-.dialog h2 { font-size: 20px; }
+.dialog h2 { font-size: 20px; text-transform: none; letter-spacing: normal; color: var(--ink); }
 .dialog .warning { background: #fef3f2; border-left: 4px solid var(--error); padding: var(--s-md); line-height: 1.5; color: var(--ink); }
 .dialog-meta { font-size: 14px; color: var(--text-2); }
 .dialog .row { display: flex; justify-content: flex-end; gap: var(--s-sm); }
@@ -255,3 +255,19 @@ p { margin: 0; }
   background: var(--bg); border: 1px solid var(--border); font-size: 13px; color: var(--text-2); pointer-events: none;
 }
 .plan .tracing-badge.auto { border-color: #c4b5fd; color: #5b21b6; }
+
+/* Étape 7 : import d'une liste de produits */
+.product-import { margin-top: var(--s-sm); }
+.product-import > .row { display: flex; flex-direction: column; gap: var(--s-xs); align-items: stretch; }
+.product-import > .row .btn { width: 100%; font-size: 14px; }
+.product-import > .row .btn-link { height: auto; min-height: 0; padding: 2px 0; }
+.csv-dialog { max-width: 720px; width: calc(100vw - 48px); }
+.csv-dialog .row { display: flex; gap: var(--s-sm); justify-content: flex-end; }
+.csv-dialog .warning-box { border: 1px solid #f0d58a; background: #fffcf2; border-radius: var(--radius); padding: var(--s-sm) var(--s-md); }
+.csv-dialog .warning-box ul { margin: var(--s-xs) 0 0; padding-left: 20px; max-height: 140px; overflow: auto; }
+.csv-table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.csv-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.csv-table th, .csv-table td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+.csv-table th { position: sticky; top: 0; background: var(--bg); font-weight: 600; }
+.csv-table td:first-child, .csv-table th:first-child { color: var(--text-2); width: 4em; }
+.csv-table td.missing { color: #b54708; }

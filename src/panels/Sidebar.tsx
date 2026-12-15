@@ -7,6 +7,7 @@ import { CATALOG, ROOM_LABELS, SETS, type CatalogRoom } from '../core/catalog'
 import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
 import { usePreference } from '../ui/usePreference'
+import { ProductImport } from './ProductImport'
 import { WallTracing } from './WallTracing'
 
 export const TOOLS: { id: Tool; label: string; key: string }[] = [
@@ -137,6 +138,7 @@ export function Sidebar({ project }: { project: Project }) {
             </ul>
           </Section>
         )}
+        <ProductImport project={project} />
         {q && sets.length === 0 && mine.length === 0 && !CATALOG.some((c) => match(c.name)) && <p className="hint">Aucun objet ne correspond.</p>}
         <p className="hint">Les objets génériques n’ont pas de prix : renseigne-le dans les propriétés de l’objet.</p>
       </Section>

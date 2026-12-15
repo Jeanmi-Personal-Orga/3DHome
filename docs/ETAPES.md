@@ -90,6 +90,9 @@ Commencer par contrôler, sur un ou deux liens fournis par l'utilisateur, ce que
 - [ ] Aucun produit n'est ajouté sans validation
 - [ ] Une adresse locale ou un domaine absent de la liste est refusé, même après redirection
 - [ ] Un prix de plus de 30 jours est signalé
+- [x] Une liste CSV préparée dans un tableur s'importe après un aperçu ; les lignes fautives sont signalées avec leur numéro sans bloquer les autres
+- [x] Dans la liste, un prix vide reste inconnu, jamais 0, et un produit déjà présent n'est pas dupliqué
+- [ ] Un modèle de fichier CSV se télécharge et s'ouvre dans Excel avec accents et décimales corrects
 
 ## Étape 8 : Finitions
 
