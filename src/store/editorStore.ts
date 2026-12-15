@@ -3,11 +3,12 @@ import { create } from 'zustand'
 import type { Vec } from '../core/geometry'
 import type { Band } from '../core/detect'
 import type { ViewKind } from '../core/rooms'
+import type { Product } from '../core/schema'
 
 export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate' | 'place'
 
 /** Ce que l'outil Poser met sur le plan au prochain clic. */
-export type Placing = { kind: 'catalog'; category: string } | { kind: 'set'; key: string } | { kind: 'product'; productId: string }
+export type Placing = { kind: 'catalog'; key: string } | { kind: 'library'; product: Product } | { kind: 'set'; key: string } | { kind: 'product'; productId: string }
 
 export type Selection =
   | { kind: 'wall'; id: string }

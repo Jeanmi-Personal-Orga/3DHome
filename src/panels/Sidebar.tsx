@@ -7,6 +7,7 @@ import { CATALOG, ROOM_LABELS, SETS, type CatalogRoom } from '../core/catalog'
 import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
 import { usePreference } from '../ui/usePreference'
+import { LibraryList, useLibraryCount } from './LibrarySection'
 import { ProductImport } from './ProductImport'
 import { ShopLinks } from './ShopLinks'
 import { ROOM_SEARCH } from '../core/shops'
@@ -88,6 +89,7 @@ export function Sidebar({ project }: { project: Project }) {
   const rooms = Object.keys(ROOM_LABELS) as CatalogRoom[]
   const sets = SETS.filter((s) => match(s.name))
   const mine = project.products.filter((p) => match(p.name))
+  const libraryCount = useLibraryCount(match)
 
   const entry = (key: string, p: Placing, name: string, detail: string) => (
     <li key={key}>
@@ -128,7 +130,7 @@ export function Sidebar({ project }: { project: Project }) {
           return (
             <Section key={room} id={`catalog-${room}`} title={ROOM_LABELS[room]} level="sub" initial={false} count={items.length} forceOpen={!!q}>
               <ul className="catalog-list">
-                {items.map((c) => entry(c.category, { kind: 'catalog', category: c.category }, c.name, `${cm(c.width)} × ${cm(c.depth)} cm`))}
+                {items.map((c) => entry(c.key, { kind: 'catalog', key: c.key }, c.name, `${cm(c.width)} × ${cm(c.depth)} cm`))}
               </ul>
               <ShopLinks words={ROOM_SEARCH[room]} testId={`shops-${room}`} />
             </Section>
@@ -141,9 +143,14 @@ export function Sidebar({ project }: { project: Project }) {
             </ul>
           </Section>
         )}
+        {(!q || libraryCount > 0) && (
+          <Section id="catalog-library" title="Ma bibliothèque" level="sub" initial={false} count={libraryCount} forceOpen={!!q}>
+            <LibraryList match={match} forceOpen={!!q} placing={placing} />
+          </Section>
+        )}
         <ProductImport project={project} />
         {q && <ShopLinks words={query.trim()} testId="shops-query" />}
-        {q && sets.length === 0 && mine.length === 0 && !CATALOG.some((c) => match(c.name)) && <p className="hint">Aucun objet ne correspond.</p>}
+        {q && sets.length === 0 && mine.length === 0 && libraryCount === 0 && !CATALOG.some((c) => match(c.name)) && <p className="hint">Aucun objet ne correspond.</p>}
         <p className="hint">Les objets génériques n’ont pas de prix : renseigne-le dans les propriétés de l’objet.</p>
       </Section>
 

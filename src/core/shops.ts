@@ -26,6 +26,7 @@ export const ROOM_SEARCH: Record<CatalogRoom, string> = {
   bedroom: 'chambre',
   living: 'salon',
   bathroom: 'salle de bain',
+  entry: 'meuble entrée',
   office: 'bureau',
   storage: 'rangement',
 }

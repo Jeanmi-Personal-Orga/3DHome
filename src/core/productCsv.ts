@@ -147,7 +147,7 @@ export function readDate(v: string): string | null {
 
 function readType(v: string): { category: string; color: string } | null {
   const f = fold(v)
-  const c = CATALOG.find((x) => fold(x.name) === f || x.category === f)
+  const c = CATALOG.find((x) => fold(x.name) === f || x.key === f || x.category === f)
   return c ? { category: c.category, color: c.color } : null
 }
 

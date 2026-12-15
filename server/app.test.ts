@@ -106,6 +106,37 @@ describe('accès local uniquement', () => {
   })
 })
 
+describe('bibliothèque partagée', () => {
+  const lib = { version: 1, products: [{ id: 'l1', name: 'Lampe', category: 'floor-lamp', width: 300, depth: 300, height: 1600, price: null, priceDate: null, url: null, imageId: null, brand: null, color: '#3f3f3f' }] }
+  const putLib = (body: unknown) => app.request('/api/library', { method: 'PUT', headers: json, body: JSON.stringify(body) })
+
+  it('vide au départ, puis enregistrée et relue, avec la version précédente gardée', async () => {
+    expect(await (await app.request('/api/library', { headers: local })).json()).toEqual({ version: 1, products: [] })
+    expect((await putLib(lib)).status).toBe(200)
+    expect(await (await app.request('/api/library', { headers: local })).json()).toEqual(lib)
+    expect((await putLib({ version: 1, products: [] })).status).toBe(200)
+    expect(JSON.parse(await readFile(join(dir, 'library.previous.json'), 'utf8'))).toEqual(lib)
+  })
+
+  it('refuse une bibliothèque invalide sans rien écrire', async () => {
+    const r = await putLib({ version: 1, products: [{ ...lib.products[0], price: -5 }] })
+    expect(r.status).toBe(400)
+    expect((await readdir(dir)).includes('library.json')).toBe(false)
+  })
+
+  it('n’écrase jamais un fichier abîmé et le signale', async () => {
+    await writeFile(join(dir, 'library.json'), '{ abîmé', 'utf8')
+    expect((await app.request('/api/library', { headers: local })).status).toBe(422)
+    expect((await putLib(lib)).status).toBe(409)
+    expect(await readFile(join(dir, 'library.json'), 'utf8')).toBe('{ abîmé')
+  })
+
+  it('refusée depuis une page d’un autre site', async () => {
+    const r = await app.request('/api/library', { headers: { ...local, origin: 'https://exemple.com' } })
+    expect(r.status).toBe(403)
+  })
+})
+
 describe('images', () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
   const post = (body: Uint8Array, type = 'image/png') =>

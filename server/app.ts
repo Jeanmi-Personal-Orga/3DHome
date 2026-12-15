@@ -5,6 +5,8 @@ import { relative } from 'node:path'
 import { ImageStore, MAX_IMAGE_BYTES } from './images'
 import { parseProject } from '../src/core/schema'
 import { Storage } from './storage'
+import { LibraryStore } from './library'
+import { parseLibrary } from '../src/core/library'
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
@@ -31,6 +33,7 @@ export function isLocalOrigin(origin: string | undefined): boolean {
 export function createApp(dataDir: string, options: { staticDir?: string } = {}) {
   const storage = new Storage(dataDir)
   const images = new ImageStore(dataDir)
+  const library = new LibraryStore(dataDir)
   const app = new Hono()
 
   // Règle 7 : refuser toute requête dont Host ou Origin n'est pas local (protège aussi du « DNS rebinding »).
@@ -75,6 +78,26 @@ export function createApp(dataDir: string, options: { staticDir?: string } = {})
     const id = c.req.param('id')
     if (!Storage.isValidId(id)) return c.json({ error: 'Identifiant de projet invalide.' }, 400)
     return (await storage.remove(id)) ? c.json({ ok: true }) : c.json({ error: 'Projet introuvable.' }, 404)
+  })
+
+  app.get('/api/library', async (c) => {
+    const r = await library.read()
+    if (r.kind === 'invalid') return c.json({ error: 'Le fichier de la bibliothèque est abîmé. Il n’a pas été modifié.', details: r.errors }, 422)
+    return c.json(r.library)
+  })
+
+  app.put('/api/library', async (c) => {
+    let body: unknown
+    try {
+      body = await c.req.json()
+    } catch {
+      return c.json({ error: 'Contenu illisible.' }, 400)
+    }
+    const r = parseLibrary(body)
+    if (!r.ok) return c.json({ error: 'Bibliothèque invalide : rien n’a été enregistré.', details: r.errors }, 400)
+    if ((await library.read()).kind === 'invalid') return c.json({ error: 'Le fichier de la bibliothèque est abîmé : il n’a pas été écrasé.' }, 409)
+    await library.write(r.library)
+    return c.json({ ok: true })
   })
 
   app.post(

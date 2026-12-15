@@ -78,6 +78,10 @@ Ne jamais compter sur la couleur seule.
 
 **Catalogue :** recherche, catégories, ensembles, « Mes produits », « Ajouter depuis un lien ».
 
+**Catalogue étendu** : sous chaque pièce (cuisine, chambre, salon, salle de bain, entrée, bureau, rangement), les tailles courantes du commerce (meubles bas de 30 à 80 cm, lits de 90 à 180 cm, armoires 1 à 3 portes, meubles vasque…), sans prix.
+
+**Ma bibliothèque** : section du catalogue listant les produits gardés pour tous les projets, avec dimensions et prix (« prix ? » s'il est inconnu). Un clic pose le produit comme un objet du catalogue ; « × » le retire de la bibliothèque, sans toucher aux projets. Dans les propriétés d'un objet, « Garder dans ma bibliothèque », remplacé par « ✓ Dans ma bibliothèque » une fois fait. Dans l'aperçu d'un import CSV, la case « Ajouter aussi à ma bibliothèque » est cochée par défaut.
+
 **Chercher chez…** : sous chaque catégorie, « Chercher « cuisine » chez : IKEA · But · Leroy Merlin » ; pendant une recherche, la même ligne avec les mots tapés. Chaque lien s'ouvre dans un nouvel onglet (`noopener noreferrer`). IKEA ouvre sa recherche ; But et Leroy Merlin ouvrent leur accueil tant que leur adresse de recherche n'est pas vérifiée (leurs sites refusent la lecture automatique). L'application ne lit pas ces pages.
 
 **Importer une liste (CSV)** : sous le catalogue, avec un lien « Modèle à remplir » qui télécharge un fichier prêt pour Excel. Le fichier choisi ouvre un aperçu : nombre de produits à ajouter, produits déjà présents ignorés, lignes à corriger avec leur numéro et la raison, tableau des produits (dimensions, prix ou « à renseigner »). « Ajouter N produits » les range dans « Mes produits » en une seule opération ; « Annuler » ou Échap ne change rien. Un fichier sans les colonnes obligatoires est refusé par un message.

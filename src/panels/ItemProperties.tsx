@@ -6,6 +6,8 @@ import { deleteItem, duplicateItem, itemConflicts, productOf, resizeItem, rotate
 import type { Item } from '../core/schema'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
+import { useLibraryStore } from '../store/libraryStore'
+import { sameProduct } from '../core/library'
 import { ColorField, LengthField, reason as res, useEditable } from './fields'
 
 /** Date du jour au format AAAA-MM-JJ, heure locale. */
@@ -28,6 +30,8 @@ export function ItemProperties({ item }: { item: Item }) {
   const unit = project.settings.displayUnit
   const sharedBy = project.items.filter((i) => i.productId === product.id).length
   const conflict = useMemo(() => itemConflicts(project).has(item.id), [project, item.id])
+  const library = useLibraryStore((s) => s.library)
+  const inLibrary = !!library?.products.some((x) => sameProduct(x, product))
 
   // Chaque enregistrement vise l'objet et la fiche affichés au moment de la frappe (voir useEditable).
   const name = useEditable(product.name)
@@ -148,6 +152,27 @@ export function ItemProperties({ item }: { item: Item }) {
       </div>
 
       <ColorField id="item-color" label="Couleur" color={product.color} fallback={product.color} onCommit={(c) => apply((p) => updateProduct(p, product.id, { color: c }, today()))} />
+
+      <div className="field">
+        {inLibrary ? (
+          <span className="help" data-testid="item-in-library">
+            ✓ Dans ma bibliothèque : disponible dans tous tes projets.
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="btn"
+            disabled={!library}
+            onClick={async () => {
+              const r = await useLibraryStore.getState().add([product])
+              if (r?.added) notify(`« ${product.name} » est gardé dans ta bibliothèque, pour tous tes projets.`)
+            }}
+            data-testid="item-keep"
+          >
+            Garder dans ma bibliothèque
+          </button>
+        )}
+      </div>
 
       <label className="check">
         <input type="checkbox" checked={item.owned} onChange={(e) => apply((p) => updateItem(p, item.id, { owned: e.target.checked }))} data-testid="item-owned" />

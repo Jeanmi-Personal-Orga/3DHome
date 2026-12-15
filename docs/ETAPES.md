@@ -93,6 +93,9 @@ Commencer par contrôler, sur un ou deux liens fournis par l'utilisateur, ce que
 - [x] Une liste CSV préparée dans un tableur s'importe après un aperçu ; les lignes fautives sont signalées avec leur numéro sans bloquer les autres
 - [x] Dans la liste, un prix vide reste inconnu, jamais 0, et un produit déjà présent n'est pas dupliqué
 - [ ] Un modèle de fichier CSV se télécharge et s'ouvre dans Excel avec accents et décimales corrects
+- [x] Le catalogue générique propose les tailles standard courantes pour chaque pièce, entrée comprise, sans aucun prix
+- [x] Un produit gardé dans la bibliothèque se pose dans un autre projet avec son prix ; le projet garde sa copie même si on le retire de la bibliothèque
+- [x] Un fichier de bibliothèque abîmé est signalé et jamais écrasé
 
 ## Étape 8 : Finitions
 

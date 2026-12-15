@@ -2,7 +2,7 @@
  * Meubles posés (docs/SPEC.md § 4). Un objet (`Item`) renvoie à une fiche (`Product`) partagée.
  * Modifier les dimensions d'un seul objet crée une copie de sa fiche (docs/DONNEES.md).
  */
-import { CATALOG, catalogEntry, FLOOR_COVERINGS, SETS, type CatalogEntry } from './catalog'
+import { CATALOG, catalogEntry, catalogItem, FLOOR_COVERINGS, SETS, type CatalogEntry } from './catalog'
 import { add, dot, leftNormal, normalize, scale, sub, type Vec } from './geometry'
 import { nextId } from './ids'
 import { computeOutlines } from './outline'
@@ -121,9 +121,9 @@ function newItem(p: Project, productId: string, at: Vec, rotation: number, eleva
   return { project: { ...p, items: [...p.items, item] }, item }
 }
 
-/** Pose un objet du catalogue, accroché au mur le plus proche si on vise près d'un mur. */
-export function placeCatalogItem(p: Project, category: string, at: Vec, opts: { tolerance: number; disabled?: boolean; rotation?: number }): Result<{ itemId: string }> {
-  const c = catalogEntry(category)
+/** Pose un objet du catalogue (par sa clé), accroché au mur le plus proche si on vise près d'un mur. */
+export function placeCatalogItem(p: Project, key: string, at: Vec, opts: { tolerance: number; disabled?: boolean; rotation?: number }): Result<{ itemId: string }> {
+  const c = catalogItem(key)
   if (!c) return fail('Objet inconnu.')
   const snap = snapItem(p, at, c, opts)
   const g = genericProduct(p, c)

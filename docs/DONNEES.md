@@ -180,6 +180,7 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 | `GET`, `PUT`, `DELETE /api/projects/:id` | Lire, enregistrer, supprimer |
 | `POST /api/images`, `GET /api/images/:id` | Images (PNG, JPG, WebP, 20 Mo maximum) |
 | `POST /api/products/preview` | Lire une page produit |
+| `GET`, `PUT /api/library` | Lire, enregistrer la bibliothèque de produits |
 
 - Un projet = `data/projects/<id>.json`. Valider le format des identifiants pour empêcher de sortir du dossier.
 - Écrire dans un fichier temporaire puis le renommer ; conserver les 5 versions précédentes.
@@ -196,9 +197,36 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 
 Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l'ordre est ambigu, laisser l'utilisateur attribuer les valeurs. Attention aux dimensions du colis.
 
-**Non vérifié à la rédaction :** ce que les pages IKEA et But exposent réellement, si elles acceptent une lecture automatique, et ce que leurs conditions d'utilisation prévoient. À contrôler au début de l'étape 7. En cas de refus (403, CAPTCHA, page vide), message simple et formulaire manuel. Ne pas tenter de contourner.
+**Constat du 15/12/2026 (début de l'étape 7)** :
+
+- **IKEA** (`ikea.com/fr/fr/p/…`) : la page produit répond à une lecture simple. Son `robots.txt` interdit aux robots les pages de recherche (`*/search/?q=*`), pas les pages produit. Elle contient des données `application/ld+json` de type `Product` : `name`, `brand`, `image`, `url`, `width`, `depth`, `height` en texte (« 100 cm »), et `offers.price` (prix normal). Attention :
+  - `offers.priceSpecification` peut porter un prix réservé aux membres (IKEA Family) : ne pas le prendre, garder `offers.price` ;
+  - `width`/`depth` suivent la page (« Longueur 235 cm » est donnée en `depth`) : afficher les trois valeurs et laisser l'utilisateur les attribuer ;
+  - la rubrique « Emballage » donne aussi des dimensions de colis : ne jamais les lire comme dimensions du meuble ;
+  - Open Graph donne titre et image, pas de prix.
+  Les conditions générales de vente en ligne ne disent rien de la lecture automatique ; aucune page de conditions d'utilisation du site n'a été trouvée.
+- **But** et **Leroy Merlin** : la page d'accueil refuse la lecture automatique (403). L'import par lien y aboutira au formulaire manuel avec le lien conservé. Ne pas tenter de contourner.
+
+En cas de refus (403, CAPTCHA, page vide), message simple et formulaire manuel. Ne pas tenter de contourner.
 
 Les tests utilisent des pages HTML fictives dans `fixtures/`, jamais les vrais sites.
+
+## Bibliothèque de produits
+
+Produits gardés par l'utilisateur pour **tous** ses projets, dans `data/library.json` (hors des projets) :
+
+```ts
+type Library = { version: 1; products: Product[] }   // identifiants « l1 », « l2 »…
+```
+
+- La bibliothèque n'est **pas** une source du projet : poser un de ses produits **copie** sa fiche dans `project.products` (réutilisée si une fiche identique, prix compris, y est déjà). Le projet reste complet à lui seul ; retirer un produit de la bibliothèque ne change aucun projet.
+- Même produit : même nom, mêmes dimensions, même lien. Un produit déjà présent n'est pas ajouté une seconde fois.
+- Hors de l'historique du projet : chaque ajout ou retrait est enregistré tout de suite. L'écriture est atomique ; la version précédente est gardée dans `library.previous.json`. Un fichier abîmé est signalé et jamais écrasé.
+- On y ajoute un produit depuis les propriétés d'un objet (« Garder dans ma bibliothèque ») ou à l'import d'une liste CSV (case cochée par défaut). Un prix inconnu reste `null`.
+
+## Catalogue générique
+
+Chaque entrée a une clé unique (`key`) et une catégorie (`category`) qui donne la forme 3D. Plusieurs tailles d'un même meuble partagent la catégorie (« Meuble bas 40 cm », clé `base-cabinet-40`, catégorie `base-cabinet`). Les entrées d'origine ont pour clé leur catégorie. Aucune entrée n'a de prix. Pièces : cuisine, chambre, salon, salle de bain, entrée, bureau, rangement.
 
 ## Import d'une liste de produits (CSV)
 
@@ -213,7 +241,7 @@ L'utilisateur choisit un fichier CSV qu'il a préparé lui-même (tableur). Le f
 | `Largeur`, `Profondeur`, `Hauteur` | oui | nombre positif, virgule ou point ; en cm, ou dans l'unité indiquée dans l'en-tête (`Largeur (m)`) ou après la valeur (`80 cm`, `0,8 m`, `800 mm`) |
 | `Prix` | non | euros, `1 234,50` ou `1234.50 €` ; **vide = prix inconnu (`null`), jamais 0** |
 | `Date du prix` | non | `JJ/MM/AAAA` ou `AAAA-MM-JJ`, pas dans le futur ; sans date, un prix est daté du jour de l'import |
-| `Type` | non | nom d'un objet du catalogue (`Canapé`, `Lit double`…) ou sa catégorie (`sofa`) : il donne la forme 3D et la couleur par défaut ; sinon `other` (un bloc) |
+| `Type` | non | nom d'un objet du catalogue (`Canapé`, `Lit 140 cm`…), sa clé (`bed-140`) ou sa catégorie (`sofa`) : il donne la forme 3D et la couleur par défaut ; sinon `other` (un bloc) |
 | `Lien` | non | adresse `http` ou `https` ; jamais ouverte par l'import |
 | `Marque` | non | texte |
 | `Couleur` | non | `#rrggbb` |

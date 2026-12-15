@@ -41,14 +41,46 @@ describe('catalogue générique', () => {
       'Lit simple', 'Lit double', 'Chevet', 'Commode', 'Armoire', 'Canapé', 'Fauteuil', 'Table basse', 'Meuble TV', 'Bibliothèque', 'Tapis',
       'Douche', 'Baignoire', 'Lavabo', 'WC', 'Lave-linge', 'Bureau', 'Chaise de bureau', 'Étagère', 'Luminaire', 'Plante'])
       expect(names).toContain(n)
-    expect(CATALOG).toHaveLength(31)
-    expect(new Set(CATALOG.map((c) => c.category)).size).toBe(31)
-    expect(new Set(CATALOG.map((c) => c.room))).toEqual(new Set(['kitchen', 'bedroom', 'living', 'bathroom', 'office', 'storage']))
+    // Les 31 objets d'origine gardent leur clé (= leur catégorie) ; s'y ajoutent des tailles courantes.
+    expect(CATALOG.slice(0, 31).every((c) => c.key === c.category)).toBe(true)
+    expect(new Set(CATALOG.map((c) => c.key)).size).toBe(CATALOG.length)
+    expect(new Set(CATALOG.map((c) => c.name)).size).toBe(CATALOG.length)
+    expect(new Set(CATALOG.map((c) => c.room))).toEqual(new Set(['kitchen', 'bedroom', 'living', 'bathroom', 'entry', 'office', 'storage']))
+  })
+
+  it('catalogue étendu : plusieurs tailles standard par pièce', () => {
+    const named = (n: string) => CATALOG.find((c) => c.name === n)!
+    for (const [n, w] of [
+      ['Meuble bas 30 cm', 300],
+      ['Meuble bas 40 cm', 400],
+      ['Meuble bas', 600],
+      ['Meuble bas 80 cm', 800],
+      ['Lit simple', 900],
+      ['Lit 140 cm', 1400],
+      ['Lit double', 1600],
+      ['Lit 180 cm', 1800],
+    ] as const)
+      expect(named(n).width).toBe(w)
+    for (const n of ['Colonne four', 'Hotte', 'Plan de travail 120 cm', 'Canapé d’angle', 'Armoire 3 portes', 'Meuble double vasque 120 cm', 'Sèche-linge', 'Meuble à chaussures', 'Bureau d’angle'])
+      expect(named(n)).toBeDefined()
+    const count = (room: string) => CATALOG.filter((c) => c.room === room).length
+    expect(count('kitchen')).toBeGreaterThanOrEqual(25)
+    for (const room of ['bedroom', 'living', 'bathroom']) expect(count(room)).toBeGreaterThanOrEqual(10)
+    expect(count('entry')).toBeGreaterThanOrEqual(5)
+    // Une variante garde la forme 3D et la hauteur de pose de sa catégorie.
+    expect(named('Meuble haut 40 cm')).toMatchObject({ category: 'wall-cabinet', elevation: 1400 })
+  })
+
+  it('le plan de travail se pose sur les meubles bas, la hotte au-dessus de la plaque, sans conflit', () => {
+    let p = { ...createEmptyProject('t', 'Test', '2026-12-15T10:00:00.000Z') }
+    for (const key of ['base-cabinet', 'worktop', 'cooktop', 'hood', 'wall-cabinet'])
+      p = must(placeCatalogItem(p, key, { x: key === 'cooktop' || key === 'hood' ? 2000 : 0, y: 0 }, { tolerance: 0 })).project
+    expect(itemConflicts(p).size).toBe(0)
   })
 
   it('aucun objet générique n’a de prix inventé', () => {
     let p = createEmptyProject('t', 'Test', '2026-12-15T10:00:00.000Z')
-    for (const c of CATALOG) p = must(placeCatalogItem(p, c.category, { x: 0, y: 0 }, opts)).project
+    for (const c of CATALOG) p = must(placeCatalogItem(p, c.key, { x: 0, y: 0 }, opts)).project
     for (const s of SETS) p = must(placeSet(p, s.key, { x: 0, y: 0 }, opts)).project
     expect(p.products.length).toBeGreaterThan(0)
     for (const pr of p.products) expect([pr.price, pr.priceDate, pr.url, pr.brand]).toEqual([null, null, null, null])

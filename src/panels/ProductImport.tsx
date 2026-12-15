@@ -8,6 +8,7 @@ import { addProducts, productCsvTemplate, readProductCsv, type CsvRow } from '..
 import type { Project } from '../core/schema'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
+import { useLibraryStore } from '../store/libraryStore'
 
 const cm = (mm: number) => String(Math.round(mm) / 10).replace('.', ',')
 const today = () => {
@@ -17,6 +18,7 @@ const today = () => {
 
 export function ProductImport({ project }: { project: Project }) {
   const [preview, setPreview] = useState<{ file: string; rows: CsvRow[] } | null>(null)
+  const [keep, setKeep] = useState(true)
   const input = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const { notify } = useEditorStore.getState()
@@ -48,11 +50,20 @@ export function ProductImport({ project }: { project: Project }) {
   const errors = preview?.rows.flatMap((r) => (r.status === 'error' ? [r] : [])) ?? []
   const unknownPrice = valid.filter((r) => r.product.price === null).length
 
-  const confirm = () => {
-    const r = useProjectStore.getState().apply((p) => addProducts(p, valid.map((x) => x.product)), { anyView: true })
+  const confirm = async () => {
+    const drafts = valid.map((x) => x.product)
+    const r = useProjectStore.getState().apply((p) => addProducts(p, drafts), { anyView: true })
     setPreview(null)
     if (!r.ok) return notify(r.reason)
-    notify(`${valid.length} produit${valid.length > 1 ? 's' : ''} ajouté${valid.length > 1 ? 's' : ''} à « Mes produits ». Un seul Ctrl+Z les retire.`)
+    const s = valid.length > 1 ? 's' : ''
+    let text = `${valid.length} produit${s} ajouté${s} à « Mes produits ». Un seul Ctrl+Z les retire.`
+    if (keep) {
+      // La bibliothèque reçoit aussi les produits déjà présents dans le projet (lignes ignorées comme doublons).
+      const all = preview!.rows.flatMap((x) => (x.status === 'error' ? [] : [x.product]))
+      const k = await useLibraryStore.getState().add(all)
+      if (k?.added) text += ` ${k.added} gardé${k.added > 1 ? 's' : ''} dans ta bibliothèque.`
+    }
+    notify(text)
   }
 
   return (
@@ -139,11 +150,15 @@ export function ProductImport({ project }: { project: Project }) {
                 {unknownPrice} prix inconnu{unknownPrice > 1 ? 's' : ''} : le budget les signalera comme à renseigner.
               </p>
             )}
+            <label className="check">
+              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} data-testid="csv-keep" />
+              Ajouter aussi à ma bibliothèque, pour tous mes projets
+            </label>
             <div className="row">
               <button type="button" className="btn" onClick={() => setPreview(null)} autoFocus>
                 Annuler
               </button>
-              <button type="button" className="btn btn-primary" disabled={valid.length === 0} onClick={confirm} data-testid="csv-confirm">
+              <button type="button" className="btn btn-primary" disabled={valid.length === 0} onClick={() => void confirm()} data-testid="csv-confirm">
                 Ajouter {valid.length} produit{valid.length > 1 ? 's' : ''}
               </button>
             </div>

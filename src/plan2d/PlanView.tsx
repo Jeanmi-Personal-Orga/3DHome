@@ -8,7 +8,8 @@ import { computeRooms, freeEnds, wallsOfView } from '../core/rooms'
 import { pointAtDistance, snapPoint } from '../core/snap'
 import { addWall, getNode, moveNode, openingRange, splitWall } from '../core/walls'
 import type { Item, Opening, Product, Project, Wall } from '../core/schema'
-import { catalogEntry } from '../core/catalog'
+import { catalogItem } from '../core/catalog'
+import { placeLibraryProduct } from '../core/library'
 import { footprint, itemConflicts, moveItem, placeCatalogItem, placeProduct, placeSet, productOf, snapItem } from '../core/furniture'
 import { history, useProjectStore } from '../store/projectStore'
 import { useEditorStore } from '../store/editorStore'
@@ -325,7 +326,9 @@ export function PlanView() {
         const r =
           placing.kind === 'set'
             ? apply((p) => placeSet(p, placing.key, pt, opts))
-            : apply((p) => (placing.kind === 'catalog' ? placeCatalogItem(p, placing.category, pt, opts) : placeProduct(p, placing.productId, pt, opts)))
+            : placing.kind === 'library'
+              ? apply((p) => placeLibraryProduct(p, placing.product, pt, opts))
+              : apply((p) => (placing.kind === 'catalog' ? placeCatalogItem(p, placing.key, pt, opts) : placeProduct(p, placing.productId, pt, opts)))
         if (!r.ok) return notify(r.reason)
         const ids = 'itemIds' in r.value ? r.value.itemIds : [r.value.itemId]
         useEditorStore.getState().setTool('select')
@@ -513,7 +516,8 @@ export function PlanView() {
       if (!r.ok) return []
       return r.value.itemIds.map((id) => itemOutline(r.project.items.find((i) => i.id === id)!, productOf(r.project, r.project.items.find((i) => i.id === id)!)))
     }
-    const size = placing.kind === 'catalog' ? catalogEntry(placing.category) : project.products.find((x) => x.id === placing.productId)
+    const size =
+      placing.kind === 'catalog' ? catalogItem(placing.key) : placing.kind === 'library' ? placing.product : project.products.find((x) => x.id === placing.productId)
     if (!size) return []
     const s = snapItem(project, cursor, size, opts)
     const it = { x: s.center.x, y: s.center.y, rotation: s.rotation ?? 0 }

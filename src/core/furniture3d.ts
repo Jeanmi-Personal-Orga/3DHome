@@ -114,7 +114,19 @@ export function itemParts(category: string, w: number, d: number, h: number): Pa
       return parts
     }
     case 'rug':
+    case 'worktop':
       return [box(0, 0, h / 2, w, d, h)]
+    case 'hood': {
+      // Caisson bas et cheminée centrale.
+      const body = t(120, h / 2)
+      return [box(0, 0, body / 2, w, d, body, 'metal'), box(0, -d / 2 + Math.min(d, 250) / 2, body + (h - body) / 2, Math.min(w, 250), Math.min(d, 250), h - body, 'metal')]
+    }
+    case 'towel-radiator': {
+      const bars = Math.max(3, Math.round(h / 150))
+      const parts: Part[] = [box(-w / 2 + 15, 0, h / 2, 30, d, h, 'light'), box(w / 2 - 15, 0, h / 2, 30, d, h, 'light')]
+      for (let k = 0; k < bars; k++) parts.push(box(0, 0, 15 + (k * (h - 30)) / (bars - 1), w - 60, Math.min(d, 30), 20, 'light'))
+      return parts
+    }
     case 'floor-lamp': {
       const shade = Math.min(h * 0.25, Math.min(w, d))
       return [cyl(0, 0, 15, Math.min(w, d) * 0.7, 30, 'dark'), cyl(0, 0, (h - shade) / 2, 25, h - shade, 'metal'), cyl(0, 0, h - shade / 2, Math.min(w, d), shade, 'light')]
@@ -130,6 +142,7 @@ export function itemParts(category: string, w: number, d: number, h: number): Pa
     case 'dresser':
     case 'nightstand':
     case 'wardrobe':
+    case 'tall-cabinet':
     case 'tv-stand': {
       // Caisson avec plinthe (meubles posés au sol) et une poignée en façade.
       const plinth = category === 'wall-cabinet' ? 0 : t(80, h / 6)
