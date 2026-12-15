@@ -79,6 +79,7 @@ Choix du mode de tracé Manuel ou Automatique, accrochage aux traits de l'image 
 - [x] Les écarts avec les surfaces connues du plan d'exemple sont affichés et expliqués
 - [x] Une image illisible renvoie vers le tracé manuel avec un message clair
 - [x] Aucune sortie réseau pendant l'analyse
+- [x] Ajout demandé le 15/12/2026 : portes (arc d'ouverture), fenêtres (traits fins dans le mur) et passages lus avec les murs, proposés et percés seulement à l'acceptation ; les 4 portes du plan d'exemple sont trouvées, avec leur sens
 
 ## Étape 7 : Produits réels
 
@@ -108,4 +109,4 @@ Export et import d'un projet complet, capture de la 3D, impression du plan avec 
 
 ## Idées pour plus tard
 
-Plusieurs étages, comparaison de variantes chiffrées côte à côte, import de modèles GLB personnels, circuits électriques et points d'eau, détection automatique des portes, fenêtres et noms de pièces.
+Plusieurs étages, comparaison de variantes chiffrées côte à côte, import de modèles GLB personnels, circuits électriques et points d'eau, détection automatique des noms de pièces et des murs en biais.

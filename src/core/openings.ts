@@ -57,6 +57,33 @@ export function addOpening(
   return { ok: true, project: { ...p, openings: [...p.openings, opening] }, value: { openingId: opening.id } }
 }
 
+/**
+ * Perce une ouverture de largeur donnée, centrée au plus près de `center` (lecture d'une image) ;
+ * hauteur et allège par défaut selon le type. Refusée si elle ne tient pas ou chevauche une voisine.
+ */
+export function insertOpening(
+  p: Project,
+  wallId: string,
+  kind: OpeningKind,
+  center: number,
+  width: number,
+  hinge: Opening['hinge'] = 'start',
+  side: 1 | -1 = 1,
+): Result<{ openingId: string }> {
+  const w = getWall(p, wallId)
+  if (!w) return fail('Mur introuvable.')
+  if (w.status === 'demolished') return fail('On ne pose rien sur un mur démoli.')
+  if (!Number.isInteger(width) || width < 1) return fail('Largeur invalide.')
+  const def = OPENING_DEFAULTS[kind]
+  if (def.sill + def.height > w.height) return fail('L’ouverture dépasserait la hauteur du mur.')
+  const r = openingRange(p, w)
+  if (width > r.end - r.start) return fail('Ce mur est trop court pour cette ouverture.')
+  const offset = Math.round(Math.min(Math.max(center - width / 2, r.start), r.end - width))
+  if (overlaps(p, wallId, offset, width)) return fail('Une autre ouverture occupe déjà cet endroit.')
+  const opening: Opening = { id: nextId('o', p.openings), wallId, kind, offset, width, height: def.height, sill: def.sill, hinge, side }
+  return { ok: true, project: { ...p, openings: [...p.openings, opening] }, value: { openingId: opening.id } }
+}
+
 /** Fait glisser une ouverture le long de son mur, sans sortir du mur ni chevaucher une voisine. */
 export function moveOpening(p: Project, openingId: string, offset: number): Result<null> {
   const o = p.openings.find((x) => x.id === openingId)

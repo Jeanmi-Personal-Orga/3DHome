@@ -162,11 +162,80 @@ test('plan d’exemple : les murs détectés donnent les six pièces', async ({ 
   await page.getByTestId('mode-auto').click()
   await page.getByTestId('detect-walls').click()
   await expect(page.getByTestId('proposal')).toHaveCount(10)
+  await page.getByTestId('proposals-accept-all').scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'test-results/etape6-exemple-propositions.png' })
+  await expect(page.getByTestId('proposals')).toContainText('avec 4 portes')
   await page.getByTestId('proposals-accept-all').click()
   await expect(page.getByTestId('room')).toHaveCount(6)
+  await expect(page.locator('[data-opening-id]')).toHaveCount(4)
   await page.screenshot({ path: 'test-results/etape6-exemple-murs.png' })
   await page.getByTestId('layout-split').click()
   await page.waitForTimeout(800)
   await page.screenshot({ path: 'test-results/etape6-exemple-3d.png' })
+})
+
+/** Une pièce 480 × 320 px, murs de 20 px : fenêtre en haut (deux traits fins), porte en bas (arc), passage à droite. */
+function openingsPng(): Buffer {
+  const rects: [number, number, number, number, number][] = [
+    [20, 20, 440, 20, 170],
+    [20, 280, 440, 20, 170],
+    [20, 20, 20, 280, 170],
+    [440, 20, 20, 280, 170],
+    [120, 20, 100, 20, 255],
+    [120, 26, 100, 2, 60],
+    [120, 32, 100, 2, 60],
+    [280, 280, 80, 20, 255],
+    [440, 120, 20, 60, 255],
+  ]
+  return encodePng(480, 320, (x, y) => {
+    let c: [number, number, number] = [252, 248, 229]
+    for (const [x0, y0, w, h, g] of rects) if (x >= x0 && x < x0 + w && y >= y0 && y < y0 + h) c = [g, g, g]
+    // Porte : axe de rotation en (280, 280), battant vers le haut, arc de rayon 80 px.
+    const d = Math.hypot(x - 280, y - 280)
+    if (x >= 280 && y <= 280 && Math.abs(d - 80) < 1.2) c = [60, 60, 60]
+    if (x >= 279 && x <= 281 && y >= 200 && y <= 280) c = [60, 60, 60]
+    return c
+  })
+}
+
+test('détection : portes, fenêtres et passages proposés avec les murs, percés à l’acceptation', async ({ page }) => {
+  const id = await newProject(page, 'Ouvertures détectées')
+  // 420 px d'axe en axe pour 8,4 m : 20 mm par pixel.
+  await importAndCalibrate(page, openingsPng(), 480, [30, 30], [450, 30], '8,4')
+  await page.keyboard.press('m')
+  await page.getByTestId('mode-auto').click()
+  await page.getByTestId('detect-walls').click()
+  await expect(page.getByTestId('proposal')).toHaveCount(4)
+  await expect(page.getByTestId('proposals')).toContainText('avec 1 porte, 1 fenêtre et 1 passage')
+  await expect(page.locator('[data-testid="proposal-opening"][data-kind="door"]')).toHaveCount(1)
+  await expect(page.locator('[data-testid="proposal-opening"][data-kind="window"]')).toHaveCount(1)
+  await expect(page.getByTestId('proposals-openings')).toBeChecked()
+  // Rien n'est ajouté avant validation.
+  await expect(page.locator('[data-opening-id]')).toHaveCount(0)
+  await page.screenshot({ path: 'test-results/etape6-ouvertures-proposees.png' })
+
+  await page.getByTestId('proposals-accept-all').click()
+  await expect(page.getByRole('status').filter({ hasText: '3 ouvertures percées' })).toBeVisible()
+  await expect(page.locator('[data-opening-id]')).toHaveCount(3)
+  await page.screenshot({ path: 'test-results/etape6-ouvertures-percees.png' })
+  await expect(page.getByTestId('save-status')).toHaveText('✓ Enregistré', { timeout: 5000 })
+  const p = (await (await page.request.get(`/api/projects/${id}`)).json()) as { openings: { kind: string; width: number }[] }
+  expect(p.openings.map((o) => [o.kind, o.width]).sort()).toEqual([
+    ['door', 1600],
+    ['passage', 1200],
+    ['window', 2000],
+  ])
+
+  // Un seul Ctrl+Z retire murs et ouvertures.
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('[data-wall-id]')).toHaveCount(0)
+  await expect(page.locator('[data-opening-id]')).toHaveCount(0)
+
+  // Case décochée : les murs seuls.
+  await page.keyboard.press('m')
+  await page.getByTestId('detect-walls').click()
+  await page.getByTestId('proposals-openings').uncheck()
+  await page.getByTestId('proposals-accept-all').click()
+  await expect(page.locator('[data-wall-id]')).not.toHaveCount(0)
+  await expect(page.locator('[data-opening-id]')).toHaveCount(0)
 })

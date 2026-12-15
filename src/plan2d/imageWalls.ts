@@ -33,7 +33,14 @@ async function analyse(imageId: string): Promise<Detection> {
   const d = detectWalls(ctx.getImageData(0, 0, w, h))
   if (!d.ok || k === 1) return d
   // Retour aux pixels de l'image d'origine, ceux de l'échelle du projet.
-  const back = (b: Band): Band => ({ ...b, c: b.c / k, from: b.from / k, to: b.to / k, thickness: b.thickness / k })
+  const back = (b: Band): Band => ({
+    ...b,
+    c: b.c / k,
+    from: b.from / k,
+    to: b.to / k,
+    thickness: b.thickness / k,
+    ...(b.openings ? { openings: b.openings.map((o) => ({ ...o, from: o.from / k, to: o.to / k })) } : {}),
+  })
   return { ok: true, wallThickness: d.wallThickness / k, bands: d.bands.map(back) }
 }
 

@@ -51,6 +51,8 @@ type EditorState = {
   proposals: Band[] | null
   /** Mur proposé sélectionné (indice dans `proposals`). */
   selectedProposal: number | null
+  /** Accepter les murs proposés perce aussi les ouvertures lues sur l'image. */
+  proposalOpenings: boolean
   /** Objet ou ensemble en attente de pose (outil Poser). */
   placing: Placing | null
   message: { text: string; id: number } | null
@@ -59,6 +61,7 @@ type EditorState = {
   setWallMode: (m: 'manual' | 'auto') => void
   setProposals: (bands: Band[] | null) => void
   selectProposal: (i: number | null) => void
+  setProposalOpenings: (v: boolean) => void
   /** Choisir un objet du catalogue : outil Poser, vue Projet (les meubles n'existent que dans le projet). */
   startPlacing: (p: Placing) => void
   setView: (v: ViewKind) => void
@@ -94,6 +97,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   wallMode: 'manual',
   proposals: null,
   selectedProposal: null,
+  proposalOpenings: true,
   placing: null,
   message: null,
   setTool: (tool) =>
@@ -103,6 +107,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   select: (selection) => set({ selection, ...(selection ? { selectedProposal: null } : {}) }),
   setWallMode: (wallMode) => set({ wallMode }),
   setProposals: (proposals) => set({ proposals: proposals && proposals.length ? proposals : null, selectedProposal: null }),
+  setProposalOpenings: (proposalOpenings) => set({ proposalOpenings }),
   selectProposal: (selectedProposal) => set({ selectedProposal, ...(selectedProposal !== null ? { selection: null } : {}) }),
   setLayout: (layout) => set({ layout }),
   // Changer d'état efface la sélection : un mur cassé ou ajouté n'existe pas dans l'autre vue.

@@ -7,19 +7,29 @@
  * 3. Ouverture morphologique : tout trait plus fin (meubles, textes, arcs de porte) disparaît.
  * 4. Bandes horizontales et verticales, réunies par-dessus les portes et fenêtres.
  * 5. Extrémités raccordées sur l'axe des murs perpendiculaires (angles et jonctions en T).
+ * 6. Chaque interruption comblée à l'étape 4 est une ouverture proposée : porte si un arc d'ouverture
+ *    (quart de cercle fin) part d'un de ses bords, fenêtre si des traits fins la traversent dans le sens du mur,
+ *    passage sinon.
  * Limite : seuls les murs horizontaux et verticaux de l'image sont lus.
  *
  * Coordonnées en pixels « bords » : le pixel (x, y) couvre [x, x + 1] × [y, y + 1].
  */
 import type { Vec } from './geometry'
 import type { Project } from './schema'
-import { addWall, type Result, type WallProps } from './walls'
+import { insertOpening, type OpeningKind } from './openings'
+import { addWall, getWall, openingRange, type Result, type WallProps, wallEnds } from './walls'
 
 /** Image RGBA, comme `ImageData`. */
 export type Raster = { width: number; height: number; data: ArrayLike<number> }
 
-/** Bande de mur, en pixels : axe `c` (travers), étendue `from`–`to` (long), épaisseur. */
-export type Band = { axis: 'h' | 'v'; c: number; from: number; to: number; thickness: number }
+/**
+ * Ouverture lue dans une bande, en pixels le long du mur (`from`–`to`). Pour une porte : le bord où se trouve
+ * l'axe de rotation (`hinge`) et le côté où elle s'ouvre (`side` : +1 vers les `c` croissants).
+ */
+export type BandOpening = { from: number; to: number; kind: OpeningKind; hinge?: 'from' | 'to'; side?: 1 | -1 }
+
+/** Bande de mur, en pixels : axe `c` (travers), étendue `from`–`to` (long), épaisseur, ouvertures lues. */
+export type Band = { axis: 'h' | 'v'; c: number; from: number; to: number; thickness: number; openings?: BandOpening[] }
 
 export type Detection = { ok: true; wallThickness: number; bands: Band[] } | { ok: false; reason: string }
 
@@ -195,7 +205,7 @@ function extractBands(mask: Uint8Array, width: number, height: number, axis: 'h'
 }
 
 /** Réunit les morceaux d'un même mur coupés par une porte ou une fenêtre. */
-function mergeCollinear(bands: Band[], t: number, maxGap: number): Band[] {
+function mergeCollinear(bands: Band[], t: number, maxGap: number, classify: (b: Band, from: number, to: number) => BandOpening | null): Band[] {
   const sorted = [...bands].sort((a, b) => a.c - b.c || a.from - b.from)
   const groups: Band[][] = []
   for (const b of sorted) {
@@ -210,11 +220,18 @@ function mergeCollinear(bands: Band[], t: number, maxGap: number): Band[] {
     let weight = cur.to - cur.from
     for (const b of g.slice(1)) {
       if (b.from - cur.to <= maxGap) {
+        const gapFrom = cur.to
+        const gapTo = b.from
         const w = b.to - b.from
         cur.c = (cur.c * weight + b.c * w) / (weight + w)
         cur.thickness = (cur.thickness * weight + b.thickness * w) / (weight + w)
         cur.to = Math.max(cur.to, b.to)
         weight += w
+        // Une interruption d'au moins deux épaisseurs est une ouverture ; plus courte, c'est un défaut du trait.
+        if (gapTo - gapFrom >= 2 * t) {
+          const o = classify(cur, gapFrom, gapTo)
+          if (o) cur.openings = [...(cur.openings ?? []), o]
+        }
       } else {
         out.push(cur)
         cur = { ...b }
@@ -224,6 +241,67 @@ function mergeCollinear(bands: Band[], t: number, maxGap: number): Band[] {
     out.push(cur)
   }
   return out
+}
+
+/** Le masque contient-il un pixel sombre à moins de 1 px de (x, y) ? */
+function darkNear(mask: Uint8Array, width: number, height: number, x: number, y: number): boolean {
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const px = Math.floor(x) + dx
+      const py = Math.floor(y) + dy
+      if (px >= 0 && py >= 0 && px < width && py < height && mask[py * width + px]) return true
+    }
+  return false
+}
+
+/**
+ * Reconnaît l'ouverture `from`–`to` d'une bande, sur le masque d'origine (traits fins compris) :
+ * - porte : un quart de cercle de rayon ≈ largeur de l'ouverture, centré sur un de ses bords, au nu du mur,
+ *   avec un intérieur presque vide (pas un meuble plein) ;
+ * - fenêtre : des traits fins parallèles au mur qui la traversent ;
+ * - passage : ni l'un ni l'autre.
+ */
+function classifyOpening(mask: Uint8Array, width: number, height: number, b: Band, from: number, to: number): BandOpening {
+  const w = to - from
+  // (long, travers) → (x, y)
+  const xy = (along: number, across: number): [number, number] => (b.axis === 'h' ? [along, across] : [across, along])
+  let best: { score: number; hinge: 'from' | 'to'; side: 1 | -1 } | null = null
+  for (const hinge of ['from', 'to'] as const) {
+    for (const side of [1, -1] as const) {
+      const cx = hinge === 'from' ? from : to
+      const toward = hinge === 'from' ? 1 : -1 // vers l'autre bord de l'ouverture
+      const cy = b.c + (side * b.thickness) / 2
+      let onArc = 0
+      let inside = 0
+      const N = 24
+      for (let i = 0; i < N; i++) {
+        const a = ((i + 0.5) / N) * (Math.PI / 2)
+        const u = toward * Math.cos(a)
+        const v = side * Math.sin(a)
+        let hit = false
+        for (let r = 0.7 * w; r <= 1.1 * w && !hit; r += 1) hit = darkNear(mask, width, height, ...xy(cx + u * r, cy + v * r))
+        if (hit) onArc++
+        // Intérieur du quart de cercle, loin de l'arc et du battant.
+        if (i > 3 && i < N - 4 && darkNear(mask, width, height, ...xy(cx + u * 0.45 * w, cy + v * 0.45 * w))) inside++
+      }
+      const score = onArc / N
+      if (score >= 0.7 && inside <= 3 && (!best || score > best.score)) best = { score, hinge, side }
+    }
+  }
+  if (best) return { from, to, kind: 'door', hinge: best.hinge, side: best.side }
+  // Traits fins dans le sens du mur, à l'intérieur de son épaisseur.
+  const lo = Math.ceil(b.c - b.thickness / 2)
+  const hi = Math.floor(b.c + b.thickness / 2)
+  const inner = [Math.ceil(from + 1), Math.floor(to - 1)] as const
+  for (let across = lo; across < hi; across++) {
+    let dark = 0
+    for (let along = inner[0]; along < inner[1]; along++) {
+      const [x, y] = xy(along, across)
+      if (x >= 0 && y >= 0 && x < width && y < height && mask[y * width + x]) dark++
+    }
+    if (dark >= 0.8 * (inner[1] - inner[0])) return { from, to, kind: 'window' }
+  }
+  return { from, to, kind: 'passage' }
 }
 
 /**
@@ -260,7 +338,11 @@ export function detectWalls(r: Raster, options: DetectOptions = {}): Detection {
   const raw = [...extractBands(opened, r.width, r.height, 'h', t), ...extractBands(opened, r.width, r.height, 'v', t)]
   if (raw.length === 0) return { ok: false, reason: UNREADABLE }
   const maxGap = options.maxGap ?? 8 * t
-  const merged = [...mergeCollinear(raw.filter((b) => b.axis === 'h'), t, maxGap), ...mergeCollinear(raw.filter((b) => b.axis === 'v'), t, maxGap)]
+  const classify = (b: Band, from: number, to: number) => classifyOpening(mask, r.width, r.height, b, from, to)
+  const merged = [
+    ...mergeCollinear(raw.filter((b) => b.axis === 'h'), t, maxGap, classify),
+    ...mergeCollinear(raw.filter((b) => b.axis === 'v'), t, maxGap, classify),
+  ]
   // Réunis, les morceaux d'au moins deux épaisseurs sont des murs ; un bout isolé plus court est écarté.
   const walls = merged.filter((b) => b.to - b.from >= 2 * t)
   if (walls.length === 0) return { ok: false, reason: UNREADABLE }
@@ -272,17 +354,30 @@ export function detectWalls(r: Raster, options: DetectOptions = {}): Detection {
 /** Position et échelle de l'image sur le plan. */
 export type ImagePlacement = { x: number; y: number; mmPerPixel: number }
 
-/** Mur proposé, en mm sur le plan : axe de `a` à `b`, épaisseur arrondie au centimètre. */
-export type ProposedWall = { a: Vec; b: Vec; thickness: number }
+/**
+ * Ouverture proposée, en mm sur le plan : centre sur l'axe du mur, largeur au centimètre.
+ * Pour une porte : `hingePoint`, le bord qui porte l'axe de rotation ; `swingPoint`, un point du côté où elle s'ouvre.
+ */
+export type ProposedOpening = { kind: OpeningKind; center: Vec; width: number; hingePoint?: Vec; swingPoint?: Vec }
+
+/** Mur proposé, en mm sur le plan : axe de `a` à `b`, épaisseur arrondie au centimètre, ouvertures lues. */
+export type ProposedWall = { a: Vec; b: Vec; thickness: number; openings?: ProposedOpening[] }
 
 export function toPlan(bands: Band[], place: ImagePlacement): ProposedWall[] {
   const k = place.mmPerPixel
   const pt = (x: number, y: number): Vec => ({ x: Math.round(place.x + x * k), y: Math.round(place.y + y * k) })
-  return bands.map((b) => ({
-    a: b.axis === 'h' ? pt(b.from, b.c) : pt(b.c, b.from),
-    b: b.axis === 'h' ? pt(b.to, b.c) : pt(b.c, b.to),
-    thickness: Math.max(10, Math.round((b.thickness * k) / 10) * 10),
-  }))
+  return bands.map((b) => {
+    const at = (along: number, across = b.c) => (b.axis === 'h' ? pt(along, across) : pt(across, along))
+    const wall: ProposedWall = { a: at(b.from), b: at(b.to), thickness: Math.max(10, Math.round((b.thickness * k) / 10) * 10) }
+    if (b.openings?.length)
+      wall.openings = b.openings.map((o) => ({
+        kind: o.kind,
+        center: at((o.from + o.to) / 2),
+        width: Math.max(10, Math.round(((o.to - o.from) * k) / 10) * 10),
+        ...(o.kind === 'door' && o.hinge && o.side ? { hingePoint: at(o[o.hinge]), swingPoint: at((o.from + o.to) / 2, b.c + o.side * b.thickness) } : {}),
+      }))
+    return wall
+  })
 }
 
 // ——— Tracé semi-automatique ———
@@ -324,8 +419,15 @@ export function snapToImage(walls: ProposedWall[], cursor: Vec, tolerance: numbe
 /**
  * Ajoute au projet les murs proposés que l'utilisateur a acceptés, en une seule opération (un seul Ctrl+Z).
  * Chaque contact devient un nœud commun (`addWall`). Un mur déjà tracé est ignoré, pas dupliqué.
+ * Avec `withOpenings`, les portes, fenêtres et passages lus sont percés dans les murs ajoutés ; une ouverture
+ * qui ne tient pas (mur trop court, place prise) est comptée dans `openingsSkipped`.
  */
-export function acceptWalls(p: Project, walls: ProposedWall[], props: Omit<WallProps, 'thickness'>): Result<{ wallIds: string[]; skipped: number }> {
+export function acceptWalls(
+  p: Project,
+  walls: ProposedWall[],
+  props: Omit<WallProps, 'thickness'>,
+  withOpenings = true,
+): Result<{ wallIds: string[]; skipped: number; openingIds: string[]; openingsSkipped: number }> {
   let proj = p
   const wallIds: string[] = []
   let skipped = 0
@@ -339,5 +441,51 @@ export function acceptWalls(p: Project, walls: ProposedWall[], props: Omit<WallP
     wallIds.push(...r.value.wallIds)
   }
   if (wallIds.length === 0) return { ok: false, reason: 'Aucun mur ajouté : ils sont déjà tous tracés.' }
-  return { ok: true, project: proj, value: { wallIds, skipped } }
+  const openingIds: string[] = []
+  let openingsSkipped = 0
+  if (withOpenings) {
+    // Murs créés par cette acceptation : un mur accepté peut avoir été recoupé par un suivant (jonction en T),
+    // ses morceaux ont alors de nouveaux identifiants.
+    const before = new Set(p.walls.map((w) => w.id))
+    const created = proj.walls.filter((w) => !before.has(w.id)).map((w) => w.id)
+    for (const o of walls.flatMap((w) => w.openings ?? [])) {
+      const r = placeProposedOpening(proj, created, o)
+      if (!r.ok) {
+        openingsSkipped++
+        continue
+      }
+      proj = r.project
+      openingIds.push(r.value.openingId)
+    }
+  }
+  return { ok: true, project: proj, value: { wallIds, skipped, openingIds, openingsSkipped } }
+}
+
+/** Perce une ouverture proposée dans celui des murs `wallIds` qui passe par son centre. */
+function placeProposedOpening(p: Project, wallIds: string[], o: ProposedOpening): Result<{ openingId: string }> {
+  for (const id of wallIds) {
+    const wall = getWall(p, id)
+    if (!wall) continue
+    const [a, b] = wallEnds(p, wall)
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    if (len === 0) continue
+    const ux = (b.x - a.x) / len
+    const uy = (b.y - a.y) / len
+    const along = (o.center.x - a.x) * ux + (o.center.y - a.y) * uy
+    const across = Math.abs((o.center.x - a.x) * -uy + (o.center.y - a.y) * ux)
+    if (across > wall.thickness / 2 + 1 || along < 0 || along > len) continue
+    let hinge: 'start' | 'end' = 'start'
+    let side: 1 | -1 = 1
+    if (o.hingePoint && o.swingPoint) {
+      const h = (o.hingePoint.x - a.x) * ux + (o.hingePoint.y - a.y) * uy
+      hinge = h <= along ? 'start' : 'end'
+      side = ux * (o.swingPoint.y - a.y) - uy * (o.swingPoint.x - a.x) >= 0 ? 1 : -1
+    }
+    // La largeur lue est arrondie au centimètre : elle peut dépasser de peu la place entre deux murs.
+    const r = openingRange(p, wall)
+    const room = r.end - r.start
+    const width = o.width > room && o.width - room <= 20 ? room : o.width
+    return insertOpening(p, id, o.kind, Math.round(along), width, hinge, side)
+  }
+  return { ok: false, reason: 'Aucun mur sous cette ouverture.' }
 }

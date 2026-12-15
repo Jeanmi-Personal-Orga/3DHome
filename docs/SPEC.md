@@ -34,7 +34,7 @@ Parcours type : j'importe mon plan, je retrace les murs, je passe en 3D, je cass
 - Mettre à l'échelle : cliquer deux points, saisir la distance réelle.
 - Tracer les murs en chaîne, avec accrochage aux extrémités, aux murs et aux angles de 45°.
 - Saisir la longueur exacte au clavier pendant le tracé.
-- Choisir le mode de tracé : **manuel**, ou **automatique** à partir de l'image de fond mise à l'échelle (accrochage aux traits, puis détection des murs). Les murs détectés sont des propositions : rien n'est ajouté sans validation. L'analyse se fait entièrement en local.
+- Choisir le mode de tracé : **manuel**, ou **automatique** à partir de l'image de fond mise à l'échelle (accrochage aux traits, puis détection des murs, des portes, des fenêtres et des passages). Les murs et ouvertures détectés sont des propositions : rien n'est ajouté sans validation. L'analyse se fait entièrement en local.
 - Régler épaisseur, hauteur et type de chaque mur.
 - Poser portes et fenêtres sur un mur ; elles suivent le mur.
 - Détecter les pièces fermées, les nommer, afficher leur surface.

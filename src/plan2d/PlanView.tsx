@@ -655,6 +655,33 @@ export function PlanView() {
                     strokeDasharray="8 5"
                     vectorEffect="non-scaling-stroke"
                   />
+                  {(w.openings ?? []).map((o, k) => {
+                    const horizontal = w.a.y === w.b.y
+                    const h = w.thickness / 2
+                    const x = horizontal ? o.center.x - o.width / 2 : o.center.x - h
+                    const y = horizontal ? o.center.y - h : o.center.y - o.width / 2
+                    const letter = o.kind === 'door' ? 'P' : o.kind === 'window' ? 'F' : '—'
+                    const label = o.kind === 'door' ? 'Porte proposée' : o.kind === 'window' ? 'Fenêtre proposée' : 'Passage proposé'
+                    return (
+                      <g key={k} data-testid="proposal-opening" data-kind={o.kind}>
+                        <title>{label}</title>
+                        <rect x={x} y={y} width={horizontal ? o.width : w.thickness} height={horizontal ? w.thickness : o.width} fill="#fff" stroke="#7c3aed" strokeWidth={1.5} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                        {o.hingePoint && o.swingPoint && (
+                          <path
+                            d={doorArc(o.hingePoint, o.center, o.swingPoint, o.width)}
+                            fill="none"
+                            stroke="#7c3aed"
+                            strokeWidth={1.5}
+                            strokeDasharray="4 3"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                        )}
+                        <text x={o.center.x} y={o.center.y} fontSize={Math.max(120, w.thickness)} textAnchor="middle" dominantBaseline="central" fill="#7c3aed" fontWeight={700}>
+                          {letter}
+                        </text>
+                      </g>
+                    )
+                  })}
                 </g>
               )
             })}
@@ -1103,4 +1130,15 @@ function GridLines({ visible, scale, step: chosen }: { visible: { x: number; y: 
       {major && <path d={lines(major)} stroke="#d3d7dc" strokeWidth={1} vectorEffect="non-scaling-stroke" fill="none" data-testid="plan-grid-major" data-step={major} />}
     </g>
   )
+}
+
+/** Arc d'une porte proposée : battant depuis l'axe de rotation vers le côté d'ouverture, puis quart de cercle jusqu'à l'autre bord. */
+function doorArc(hinge: Vec, center: Vec, swing: Vec, width: number): string {
+  const along = normalize(sub(center, hinge))
+  const out = { x: swing.x - center.x, y: swing.y - center.y }
+  const n = normalize(out)
+  const leaf = { x: hinge.x + n.x * width, y: hinge.y + n.y * width }
+  const jamb = { x: hinge.x + along.x * width, y: hinge.y + along.y * width }
+  const sweep = n.x * along.y - n.y * along.x > 0 ? 1 : 0
+  return `M${hinge.x} ${hinge.y} L${leaf.x} ${leaf.y} A${width} ${width} 0 0 ${sweep} ${jamb.x} ${jamb.y}`
 }

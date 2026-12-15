@@ -50,6 +50,7 @@ Pendant le tracé d'un mur, taper un nombre fixe sa longueur ; Entrée valide. M
 
 - le point s'accroche à l'axe des murs de l'image (repère en losange), à leurs extrémités et à leurs raccords, et l'épaisseur du trait devient celle des nouveaux murs (modifiable) ; les nœuds et murs déjà tracés restent prioritaires ;
 - « Détecter les murs » affiche des propositions en pointillés violets. Un clic en sélectionne une (Accepter ce mur, Rejeter) ; « Tout accepter » les ajoute en une seule opération, annulable par un seul `Ctrl+Z` ; « Tout rejeter » les efface. Rien n'est ajouté sans validation ;
+- les portes (P, avec leur arc), fenêtres (F) et passages (—) lus dans les murs proposés s'affichent aussi en pointillés. Case « Avec les portes et fenêtres », cochée par défaut : à l'acceptation, elles sont percées avec la largeur lue et, pour une porte, le sens d'ouverture lu ; hauteur et allège prennent les valeurs par défaut. Une ouverture qui ne tient pas est signalée dans le message ;
 - seuls les murs horizontaux et verticaux de l'image sont lus ; un mur en biais se trace à la main ;
 - une image illisible affiche un message et repasse en mode Manuel. L'analyse se fait dans le navigateur, sans sortie réseau.
 
