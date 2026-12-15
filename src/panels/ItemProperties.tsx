@@ -99,6 +99,7 @@ export function ItemProperties({ item }: { item: Item }) {
           ⚠ Cet objet chevauche un mur ou un autre objet. Déplace-le si ce n’est pas voulu.
         </p>
       )}
+      {product.imageId && <img className="item-photo" src={`/api/images/${encodeURIComponent(product.imageId)}`} alt={`Photo : ${product.name}`} data-testid="item-photo" />}
       <div className="field">
         <label htmlFor="item-name">Nom</label>
         <input id="item-name" value={name.text} onChange={(e) => name.edit(e.target.value, saveName(product.id, product.name))} onBlur={name.commit} onKeyDown={enter(name)} />

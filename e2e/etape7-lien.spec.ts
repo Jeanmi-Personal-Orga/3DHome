@@ -45,6 +45,7 @@ test('lien d’une page complète : formulaire prérempli, rien n’est ajouté 
   await readLink(page, 'https://www.ikea.com/fr/fr/p/complete/')
   await page.locator('#link-type').selectOption({ label: 'Canapé' })
   await page.locator('#link-name').fill('Canapé du salon')
+  await expect(page.getByTestId('link-photo')).toBeChecked()
   await page.getByTestId('link-add').click()
   await expect(page.getByTestId('link-dialog')).toBeHidden()
   await expect(mine(page)).toHaveCount(1)
@@ -54,6 +55,11 @@ test('lien d’une page complète : formulaire prérempli, rien n’est ajouté 
   await expect(page.locator('#item-name')).toHaveValue('Canapé du salon')
   await expect(page.getByTestId('item-price')).toHaveValue('599')
   await expect(page.getByTestId('item-in-library')).toBeVisible()
+  // La photo a été téléchargée par le serveur local après validation, et s'affiche depuis lui.
+  const photo = page.getByTestId('item-photo')
+  await expect(photo).toHaveAttribute('src', /^\/api\/images\//)
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(120)
+  await page.screenshot({ path: 'test-results/etape7-lien-photo.png' })
 
   // Seul le serveur local a été appelé.
   expect(outside).toEqual([])
@@ -104,6 +110,7 @@ test('saisie à la main : aucune requête, champs vérifiés, prix inconnu accep
   })
   await page.getByTestId('link-open').click()
   await page.getByTestId('link-manual').click()
+  await expect(page.getByTestId('link-photo')).toHaveCount(0)
   await page.getByTestId('link-add').click()
   await expect(page.getByTestId('link-form')).toContainText('Nom obligatoire.')
   await page.locator('#link-name').fill('Étagère murale')

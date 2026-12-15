@@ -300,3 +300,4 @@ p { margin: 0; }
 .link-dialog { max-height: calc(100vh - 32px); overflow: auto; }
 .link-dims .field { min-width: 0; }
 .link-dims input { width: 100%; min-width: 0; box-sizing: border-box; }
+.item-photo { display: block; width: 100%; max-height: 180px; object-fit: contain; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }

@@ -16,9 +16,9 @@ export const MAX_REDIRECTS = 5
 /** En-tête HTTP : caractères ASCII seulement. */
 export const USER_AGENT = 'MonPlan3D/1.0 (application personnelle; lecture d une page produit a la demande)'
 
-export type Response = { status: number; location: string | null; contentType: string; body: string }
+export type Response = { status: number; location: string | null; contentType: string; body: Buffer }
 /** Une requête GET vers une adresse déjà contrôlée. Le transport réel vérifie aussi l'IP à la connexion. */
-export type Transport = (url: URL) => Promise<Response>
+export type Transport = (url: URL, want?: 'page' | 'image') => Promise<Response>
 
 export type PageResult =
   | { kind: 'ok'; html: string; url: string }
@@ -51,22 +51,24 @@ export function looksLikeChallenge(html: string): boolean {
   return /captcha|cf-chl-|challenge-platform|datadome|px-captcha|access denied|accès refusé|are you a robot|êtes-vous un robot/i.test(html.slice(0, 200_000))
 }
 
-export async function fetchPage(raw: string, sites: string[], transport: Transport = httpsTransport): Promise<PageResult> {
+type Followed = { kind: 'ok'; res: Response; url: URL } | { kind: 'invalid' | 'not-allowed' | 'refused' | 'error'; message: string }
+
+/** Une requête, et ses redirections : chacune contrôlée comme le lien de départ. Jamais réessayée. */
+async function follow(raw: string, sites: string[], transport: Transport, want: 'page' | 'image'): Promise<Followed> {
   let check = checkUrl(raw, sites)
   if (!check.ok) return { kind: check.kind, message: check.message }
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let res: Response
     try {
-      res = await transport(check.url)
+      res = await transport(check.url, want)
     } catch (e) {
       const msg = (e as Error).message
       if (msg === 'not-public') return { kind: 'not-allowed', message: 'Ce site renvoie vers une adresse locale ou privée : il n’est pas lu.' }
-      if (msg === 'too-large') return { kind: 'error', message: 'La page dépasse 5 Mo : elle n’est pas lue.' }
+      if (msg === 'too-large') return { kind: 'error', message: 'Le fichier dépasse la taille permise : il n’est pas lu.' }
       if (msg === 'timeout') return { kind: 'error', message: 'Le site n’a pas répondu en 10 secondes.' }
       return { kind: 'error', message: 'Le site est injoignable. Vérifie ta connexion à Internet.' }
     }
     if (res.status >= 300 && res.status < 400 && res.location) {
-      // Chaque redirection est contrôlée comme le lien de départ.
       let next: string
       try {
         next = new URL(res.location, check.url).href
@@ -79,11 +81,31 @@ export async function fetchPage(raw: string, sites: string[], transport: Transpo
     }
     if (res.status === 401 || res.status === 403 || res.status === 429 || res.status === 503) return { kind: 'refused', message: REFUSED }
     if (res.status !== 200) return { kind: 'error', message: `Le site a répondu par une erreur (${res.status}).` }
-    if (!/text\/html|application\/xhtml\+xml/i.test(res.contentType)) return { kind: 'error', message: 'Ce lien ne mène pas à une page web.' }
-    if (res.body.trim() === '' || looksLikeChallenge(res.body)) return { kind: 'refused', message: REFUSED }
-    return { kind: 'ok', html: res.body, url: check.url.href }
+    return { kind: 'ok', res, url: check.url }
   }
   return { kind: 'error', message: 'Trop de redirections.' }
+}
+
+export async function fetchPage(raw: string, sites: string[], transport: Transport = httpsTransport): Promise<PageResult> {
+  const f = await follow(raw, sites, transport, 'page')
+  if (f.kind !== 'ok') return f
+  if (!/text\/html|application\/xhtml\+xml/i.test(f.res.contentType)) return { kind: 'error', message: 'Ce lien ne mène pas à une page web.' }
+  const html = f.res.body.toString('utf8')
+  if (html.trim() === '' || looksLikeChallenge(html)) return { kind: 'refused', message: REFUSED }
+  return { kind: 'ok', html, url: f.url.href }
+}
+
+export const MAX_PRODUCT_IMAGE_BYTES = 10 * 1024 * 1024
+
+/**
+ * Photo d'un produit, téléchargée seulement après validation par l'utilisateur : mêmes contrôles que la page
+ * (https, site de la liste, adresse publique, redirections revérifiées), 10 Mo au plus.
+ */
+export async function fetchImage(raw: string, sites: string[], transport: Transport = httpsTransport): Promise<{ kind: 'ok'; bytes: Buffer } | { kind: 'invalid' | 'not-allowed' | 'refused' | 'error'; message: string }> {
+  const f = await follow(raw, sites, transport, 'image')
+  if (f.kind !== 'ok') return f
+  if (!/^image\//i.test(f.res.contentType)) return { kind: 'error', message: 'Ce lien ne mène pas à une image.' }
+  return { kind: 'ok', bytes: f.res.body }
 }
 
 /** Résolution DNS qui refuse toute adresse non publique, appelée par la connexion elle-même. */
@@ -99,14 +121,20 @@ function publicLookup(hostname: string, options: object, callback: (err: NodeJS.
 }
 
 /** Transport réel : une requête GET https, sans cookies, réponse non compressée, coupée à 5 Mo et 10 s. */
-export const httpsTransport: Transport = (url) =>
+export const httpsTransport: Transport = (url, want = 'page') =>
   new Promise((resolve, reject) => {
+    const max = want === 'image' ? MAX_PRODUCT_IMAGE_BYTES : MAX_PAGE_BYTES
     const req = request(
       url,
       {
         method: 'GET',
         lookup: publicLookup as never,
-        headers: { 'user-agent': USER_AGENT, accept: 'text/html,application/xhtml+xml', 'accept-language': 'fr-FR,fr;q=0.9', 'accept-encoding': 'identity' },
+        headers: {
+          'user-agent': USER_AGENT,
+          accept: want === 'image' ? 'image/webp,image/jpeg,image/png' : 'text/html,application/xhtml+xml',
+          'accept-language': 'fr-FR,fr;q=0.9',
+          'accept-encoding': 'identity',
+        },
         timeout: FETCH_TIMEOUT_MS,
       },
       (res) => {
@@ -115,10 +143,10 @@ export const httpsTransport: Transport = (url) =>
         const contentType = String(res.headers['content-type'] ?? '')
         if (status >= 300 && status < 400) {
           res.resume()
-          return resolve({ status, location, contentType, body: '' })
+          return resolve({ status, location, contentType, body: Buffer.alloc(0) })
         }
         const declared = Number(res.headers['content-length'] ?? 0)
-        if (declared > MAX_PAGE_BYTES) {
+        if (declared > max) {
           req.destroy()
           return reject(new Error('too-large'))
         }
@@ -126,13 +154,13 @@ export const httpsTransport: Transport = (url) =>
         let size = 0
         res.on('data', (c: Buffer) => {
           size += c.length
-          if (size > MAX_PAGE_BYTES) {
+          if (size > max) {
             req.destroy(new Error('too-large'))
             return
           }
           chunks.push(c)
         })
-        res.on('end', () => resolve({ status, location, contentType, body: Buffer.concat(chunks).toString('utf8') }))
+        res.on('end', () => resolve({ status, location, contentType, body: Buffer.concat(chunks) }))
         res.on('error', reject)
       },
     )
@@ -151,19 +179,30 @@ export const httpsTransport: Transport = (url) =>
  * `https://<site autorisé>/<nom>` → `fixtures/pages/<nom>.html` ; « refus » → 403 ; « redirige-local » → 302 vers 127.0.0.1.
  */
 export function fixtureTransport(dir: string): Transport {
+  const html = (status: number, body = '') => ({ status, location: null, contentType: 'text/html', body: Buffer.from(body) })
+  const redirect = (status: number, location: string) => ({ status, location, contentType: '', body: Buffer.alloc(0) })
   return async (url) => {
     const { readFile } = await import('node:fs/promises')
     const { join } = await import('node:path')
-    const name = url.pathname.replace(/^\/+|\/+$/g, '').split('/').pop() ?? ''
-    if (name === 'refus') return { status: 403, location: null, contentType: 'text/html', body: '<h1>Accès refusé</h1>' }
-    if (name === 'captcha') return { status: 200, location: null, contentType: 'text/html', body: '<div id="px-captcha">Êtes-vous un robot ?</div>' }
-    if (name === 'redirige-local') return { status: 302, location: 'https://127.0.0.1/admin', contentType: '', body: '' }
-    if (name === 'redirige-ailleurs') return { status: 301, location: 'https://exemple.org/produit', contentType: '', body: '' }
-    if (!/^[a-z0-9-]+$/.test(name)) return { status: 404, location: null, contentType: 'text/html', body: '' }
+    const file = url.pathname.replace(/^\/+|\/+$/g, '').split('/').pop() ?? ''
+    if (file === 'refus') return html(403, '<h1>Accès refusé</h1>')
+    if (file === 'captcha') return html(200, '<div id="px-captcha">Êtes-vous un robot ?</div>')
+    if (file === 'redirige-local') return redirect(302, 'https://127.0.0.1/admin')
+    if (file === 'redirige-ailleurs') return redirect(301, 'https://exemple.org/produit')
+    const image = /^([a-z0-9-]+)\.(png|jpe?g|webp)$/.exec(file)
+    if (image) {
+      try {
+        const type = image[2] === 'png' ? 'image/png' : image[2] === 'webp' ? 'image/webp' : 'image/jpeg'
+        return { status: 200, location: null, contentType: type, body: await readFile(join(dir, file)) }
+      } catch {
+        return html(404)
+      }
+    }
+    if (!/^[a-z0-9-]+$/.test(file)) return html(404)
     try {
-      return { status: 200, location: null, contentType: 'text/html; charset=utf-8', body: await readFile(join(dir, `${name}.html`), 'utf8') }
+      return { status: 200, location: null, contentType: 'text/html; charset=utf-8', body: await readFile(join(dir, `${file}.html`)) }
     } catch {
-      return { status: 404, location: null, contentType: 'text/html', body: '' }
+      return html(404)
     }
   }
 }

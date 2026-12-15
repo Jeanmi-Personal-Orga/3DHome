@@ -38,6 +38,8 @@ export function ProductLink() {
   const [ambiguous, setAmbiguous] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const [keep, setKeep] = useState(true)
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [photo, setPhoto] = useState(true)
   const [sites, setSites] = useState<string[] | null>(null)
   const [sitesText, setSitesText] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -69,6 +71,7 @@ export function ProductLink() {
   }
 
   const manual = (url: string, n: Notice | null) => {
+    setPhotoUrl(null)
     setForm(emptyForm(url))
     setSources({})
     setAmbiguous(false)
@@ -104,6 +107,8 @@ export function ProductLink() {
     const src = (x: Read<unknown>) => (x ? SOURCE_LABELS[x.source] : undefined)
     setSources({ name: src(p.name), width: src(p.width), depth: src(p.depth), height: src(p.height), price: src(p.price), brand: src(p.brand) })
     setAmbiguous(p.dimensionsAmbiguous)
+    setPhotoUrl(p.imageUrl?.value ?? null)
+    setPhoto(true)
     setNotice(
       found === 0
         ? { tone: 'warning', text: 'La page a été lue, mais aucune information produit n’a été reconnue. Saisis-les toi-même.' }
@@ -138,6 +143,21 @@ export function ProductLink() {
     setErrors(err)
     if (Object.keys(err).length > 0) return
     const entry = CATALOG.find((c) => c.key === form.type) ?? OTHER
+    // Photo : seconde requête vers le site, seulement maintenant que l'utilisateur a validé. Un échec n'empêche pas l'ajout.
+    let imageId: string | null = null
+    let photoNote = ''
+    if (photoUrl && photo) {
+      setBusy(true)
+      try {
+        const r = await api.productImage(photoUrl)
+        if (r.ok) imageId = r.id
+        else photoNote = ` Photo non téléchargée : ${r.message}`
+      } catch {
+        photoNote = ' Photo non téléchargée.'
+      } finally {
+        setBusy(false)
+      }
+    }
     const draft: ProductDraft = {
       name,
       category: entry.category,
@@ -147,7 +167,7 @@ export function ProductLink() {
       price: price ?? null,
       priceDate: price == null ? null : today(),
       url,
-      imageId: null,
+      imageId,
       brand: form.brand.trim() || null,
       color: entry.color,
     }
@@ -158,6 +178,7 @@ export function ProductLink() {
       const k = await useLibraryStore.getState().add([draft])
       if (k?.added) text += ' Il est aussi gardé dans ta bibliothèque.'
     }
+    text += photoNote
     setOpen(false)
     useEditorStore.getState().startPlacing({ kind: 'product', productId: r.value.productIds[0]! })
     notify(text)
@@ -275,6 +296,12 @@ export function ProductLink() {
             {field('price', 'Prix (€)', { inputMode: 'decimal', placeholder: 'Inconnu : laisse vide' })}
             {field('brand', 'Marque')}
             {field('url', 'Lien', { type: 'url' })}
+            {photoUrl && (
+              <label className="check">
+                <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} data-testid="link-photo" />
+                Télécharger la photo du produit (une seconde lecture sur le site, après ta validation)
+              </label>
+            )}
             <label className="check">
               <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} data-testid="link-keep" />
               Garder aussi dans ma bibliothèque, pour tous mes projets
@@ -283,8 +310,8 @@ export function ProductLink() {
               <button type="button" className="btn" onClick={() => setOpen(false)}>
                 Annuler
               </button>
-              <button type="submit" className="btn btn-primary" data-testid="link-add">
-                Ajouter à « Mes produits »
+              <button type="submit" className="btn btn-primary" disabled={busy} data-testid="link-add">
+                {busy ? 'Téléchargement de la photo…' : 'Ajouter à « Mes produits »'}
               </button>
             </div>
           </form>

@@ -8,7 +8,7 @@ import { Storage } from './storage'
 import { LibraryStore } from './library'
 import { parseLibrary } from '../src/core/library'
 import { ImportSites } from './importSites'
-import { fetchPage, httpsTransport, type Transport } from './pageFetch'
+import { fetchImage, fetchPage, httpsTransport, type Transport } from './pageFetch'
 import { extractProduct } from './productPage'
 import type { PreviewResult } from '../src/core/productImport'
 
@@ -123,6 +123,16 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
     const page = await fetchPage(url, await importSites.read(), transport)
     const result: PreviewResult = page.kind === 'ok' ? { ok: true, url: page.url, preview: extractProduct(page.html, page.url) } : { ok: false, kind: page.kind, url, message: page.message }
     return c.json(result)
+  })
+
+  /** Photo d'un produit, téléchargée après validation par l'utilisateur ; enregistrée comme les autres images. */
+  app.post('/api/products/image', bodyLimit({ maxSize: 10_000 }), async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { url?: unknown } | null
+    const url = typeof body?.url === 'string' ? body.url.trim() : ''
+    const r = await fetchImage(url, await importSites.read(), transport)
+    if (r.kind !== 'ok') return c.json({ ok: false, message: r.message })
+    const saved = await images.save(new Uint8Array(r.bytes))
+    return c.json(saved.ok ? { ok: true, id: saved.id } : { ok: false, message: `Photo refusée : ${saved.reason}` })
   })
 
   app.post(

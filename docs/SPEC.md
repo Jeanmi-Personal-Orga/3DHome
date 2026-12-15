@@ -74,7 +74,7 @@ Pour un mur porteur, l'application ne propose aucun prix par défaut : la ligne 
 
 ### 5. Produits réels
 
-- Coller le lien d'un produit (IKEA, But, etc.) : l'application tente de lire nom, prix, image et dimensions.
+- Coller le lien d'un produit (IKEA, But, etc.) : l'application tente de lire nom, prix, image et dimensions. La photo n'est téléchargée qu'après validation.
 - L'utilisateur vérifie et corrige toujours avant d'ajouter.
 - Si la lecture échoue, le même formulaire s'ouvre vide, avec le lien conservé.
 - Chaque prix garde sa date. Au-delà de 30 jours, il est signalé « à vérifier » ; un bouton l'actualise, un produit à la fois.

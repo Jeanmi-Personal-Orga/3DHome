@@ -31,6 +31,13 @@ export const api = {
   /** Lecture d'une page produit par le serveur local : la seule sortie réseau de l'application, à la demande. */
   previewProduct: (url: string) =>
     call<PreviewResult>('/api/products/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }),
+  /** Photo d'un produit : seconde requête, faite seulement après validation par l'utilisateur. */
+  productImage: (url: string) =>
+    call<{ ok: true; id: string } | { ok: false; message: string }>('/api/products/image', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url }),
+    }),
   getImportSites: () => call<{ sites: string[] }>('/api/import-sites'),
   saveImportSites: (sites: string[]) =>
     call<{ sites: string[] }>('/api/import-sites', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sites }) }),

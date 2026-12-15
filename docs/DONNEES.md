@@ -180,6 +180,7 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 | `GET`, `PUT`, `DELETE /api/projects/:id` | Lire, enregistrer, supprimer |
 | `POST /api/images`, `GET /api/images/:id` | Images (PNG, JPG, WebP, 20 Mo maximum) |
 | `POST /api/products/preview` | Lire une page produit |
+| `POST /api/products/image` | Télécharger la photo d'un produit, après validation |
 | `GET`, `PUT /api/library` | Lire, enregistrer la bibliothèque de produits |
 | `GET`, `PUT /api/import-sites` | Lire, modifier la liste des sites lus par l'import |
 
@@ -206,7 +207,7 @@ Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l
 - Refus : 401, 403, 429, 503, page vide ou page anti-robot (CAPTCHA). Message : « Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même. »
 - Prix : `offers.price` (ou `lowPrice`) en euros ; un prix réservé aux membres (`priceSpecification`) est ignoré ; un prix nul ou illisible reste `null`.
 - Dimensions : celles des données structurées ; sinon celles du texte, hors passages d'emballage. Ambiguës quand la page donne « L × P × H » sans étiquettes, « Longueur », ou une largeur plus petite que la profondeur : le formulaire le dit et propose d'inverser largeur et profondeur.
-- L'image repérée n'est pas téléchargée (une seule page est lue).
+- Photo : décision du 15/12/2026, l'utilisateur la veut. La lecture ne télécharge que la page ; la photo repérée n'est téléchargée qu'**après validation** du formulaire (case cochée par défaut), en une seconde requête soumise aux mêmes contrôles (https, site de la liste, adresse publique, redirections revérifiées, 10 s, 10 Mo au plus). Elle est vérifiée et enregistrée comme les autres images (`imageId`), puis affichée depuis le serveur local, jamais depuis le site. Un échec n'empêche pas l'ajout du produit.
 - Un prix daté de plus de 30 jours est signalé « à vérifier » (propriétés de l'objet, budget). « Actualiser le prix » relit la page de ce seul produit et note le prix du jour (`refreshPrice`), même inchangé ; un refus ne change rien.
 - Les tests de parcours lisent les pages de `fixtures/pages/` (variable `PRODUCT_PAGES_DIR`) : aucun vrai site n'est contacté.
 

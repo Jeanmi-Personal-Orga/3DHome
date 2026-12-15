@@ -20,7 +20,7 @@ describe('lecture des pages fictives', () => {
       depth: { value: 950, source: 'structured' },
       height: { value: 850, source: 'structured' },
       dimensionsAmbiguous: false,
-      imageUrl: { value: 'https://www.magasin-fictif.fr/images/canape.jpg', source: 'structured' },
+      imageUrl: { value: 'https://www.ikea.com/images/canape.png', source: 'structured' },
     })
   })
 
@@ -102,9 +102,9 @@ describe('contrôle des liens', () => {
   })
 
   it('boucle de redirections, autre chose qu’une page, site injoignable', async () => {
-    const loop: Transport = async () => ({ status: 302, location: '/encore', contentType: '', body: '' })
+    const loop: Transport = async () => ({ status: 302, location: '/encore', contentType: '', body: Buffer.alloc(0) })
     expect(await fetchPage('https://www.ikea.com/a', SITES, loop)).toMatchObject({ kind: 'error', message: 'Trop de redirections.' })
-    const pdf: Transport = async () => ({ status: 200, location: null, contentType: 'application/pdf', body: '%PDF' })
+    const pdf: Transport = async () => ({ status: 200, location: null, contentType: 'application/pdf', body: Buffer.from('%PDF') })
     expect(await fetchPage('https://www.ikea.com/a', SITES, pdf)).toMatchObject({ kind: 'error' })
     const down: Transport = async () => {
       throw new Error('ECONNREFUSED')
@@ -141,6 +141,29 @@ describe('API', () => {
     expect(await r.json()).toEqual({ sites: ['exemple.org', 'ikea.com'] })
     expect(await preview('https://www.exemple.org/complete')).toMatchObject({ ok: true })
     expect(await preview('https://www.but.fr/complete')).toMatchObject({ ok: false, kind: 'not-allowed' })
+  })
+
+  const image = async (url: string) => (await app.request('/api/products/image', { method: 'POST', headers: json, body: JSON.stringify({ url }) })).json()
+
+  it('photo : téléchargée depuis un site de la liste, enregistrée et relue localement', async () => {
+    const r = await image('https://www.ikea.com/images/canape.png')
+    expect(r).toMatchObject({ ok: true })
+    const back = await app.request(`/api/images/${r.id}`, { headers: json })
+    expect(back.headers.get('content-type')).toBe('image/png')
+  })
+
+  it('photo : site absent, adresse locale ou contenu qui n’est pas une image refusés', async () => {
+    expect(await image('https://cdn.exemple.org/canape.png')).toMatchObject({ ok: false })
+    expect(await image('https://127.0.0.1/canape.png')).toMatchObject({ ok: false })
+    expect(await image('https://www.ikea.com/fr/fr/p/complete/')).toMatchObject({ ok: false, message: 'Ce lien ne mène pas à une image.' })
+  })
+
+  it('photo : un fichier annoncé comme image mais qui n’en est pas une est refusé', async () => {
+    const fake: Transport = async () => ({ status: 200, location: null, contentType: 'image/png', body: Buffer.from('<html>pas une image</html>') })
+    const a2 = createApp(dir, { pageTransport: fake })
+    const r = await (await a2.request('/api/products/image', { method: 'POST', headers: json, body: JSON.stringify({ url: 'https://www.ikea.com/x.png' }) })).json()
+    expect(r.ok).toBe(false)
+    expect(r.message).toContain('Photo refusée')
   })
 
   it('refusée depuis une page d’un autre site', async () => {
