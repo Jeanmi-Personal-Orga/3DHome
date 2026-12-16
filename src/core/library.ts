@@ -59,8 +59,13 @@ export function addToLibrary(lib: Library, products: (Product | ProductFields)[]
   let skipped = 0
   for (const pr of products) {
     const f = fields(pr)
-    if (list.some((x) => sameProduct(x, f))) {
-      skipped++
+    const twin = list.findIndex((x) => sameProduct(x, f))
+    if (twin >= 0) {
+      // Même produit, mais la nouvelle fiche a un modèle 3D que la bibliothèque n'a pas encore : il le reçoit.
+      if (f.modelId && list[twin]!.modelId !== f.modelId) {
+        list[twin] = { ...list[twin]!, modelId: f.modelId }
+        added.push(list[twin]!.id)
+      } else skipped++
       continue
     }
     const id = nextId('l', list)
@@ -77,7 +82,7 @@ export function removeFromLibrary(lib: Library, id: string): Library {
 /** Fiche du projet correspondant à un produit de la bibliothèque : réutilisée si elle existe, sinon copiée. */
 export function copyToProject(p: Project, pr: Product): { project: Project; productId: string } {
   const f = fields(pr)
-  const same = p.products.find((x) => sameProduct(x, f) && x.price === f.price && x.category === f.category && x.color === f.color)
+  const same = p.products.find((x) => sameProduct(x, f) && x.price === f.price && x.category === f.category && x.color === f.color && x.modelId === f.modelId)
   if (same) return { project: p, productId: same.id }
   const id = nextId('p', p.products)
   return { project: { ...p, products: [...p.products, { ...f, id }] }, productId: id }

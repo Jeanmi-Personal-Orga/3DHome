@@ -152,7 +152,8 @@ Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait pass
 
 Le plan du **niveau principal** reste à la racine du projet, comme dans les versions précédentes ; chaque autre niveau a le sien dans `levels`. Les identifiants (murs, nœuds, objets, travaux, points) sont propres à chaque niveau : deux niveaux peuvent avoir chacun un mur `w1`. Les produits, le nom et les réglages sont communs à tous les niveaux.
 
-- **Vue d'un niveau.** `levelView(project, levelId)` renvoie un `Project` ordinaire dont la racine porte le plan de ce niveau ; toutes les opérations d'édition s'y appliquent sans changement, puis `mergeLevel` remet le résultat à sa place (le nom, les réglages et les produits sont repris tels quels). Pour le niveau principal, la vue est le projet lui-même.
+- **Vue d'un niveau.** `levelView(project, levelId)` renvoie un `Project` ordinaire dont la racine porte le plan de ce niveau ; toutes les opérations d'édition s'y appliquent sans changement, puis `mergeLevel` remet le résultat à sa place (le nom, les réglages et les produits sont repris).
+- **Fiches communes.** Une opération ne voit que les objets de son niveau ; `mergeLevel` voit tous les niveaux et corrige : une fiche retirée qui sert encore à un objet d'un autre niveau est gardée ; une fiche dont les dimensions ont changé et qui sert sur un autre niveau garde ses dimensions pour lui, et les objets du niveau modifié passent sur une copie. Le nom, le prix, le lien, la couleur et le modèle restent communs à tous les objets identiques, sur tous les niveaux. Pour le niveau principal, la vue est le projet lui-même.
 - **Ordre.** Les niveaux sont rangés par hauteur ; deux niveaux ne peuvent pas avoir la même hauteur, ni le même nom (sans tenir compte des majuscules). Un nom vide est refusé.
 - **Nouveau niveau.** Vide, nommé « Étage N », posé au-dessus du plus haut : hauteur du plus haut + `settings.wallHeight` + 200 mm de plancher. Ce sont des valeurs de départ, modifiables.
 - **Supprimer.** Le niveau principal ne se supprime pas. Supprimer un autre niveau enlève tout son contenu ; c'est annulable.
@@ -324,7 +325,7 @@ Analyse locale, dans le navigateur, sans rien enregistrer tant que l'utilisateur
 
 ## Export d'un projet
 
-Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }], models: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) et tous les modèles 3D des fiches produits y sont ; s'il en manque un, l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`). Un fichier exporté avant l'étape 15, sans `models`, reste lisible.
+Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }], models: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) et tous les modèles 3D des fiches produits y sont ; s'il en manque un, l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`). Un fichier exporté avant l'étape 15, sans `models`, reste lisible. Import et export ont la même limite, 500 Mo : un projet plus lourd n'est pas exporté (message), plutôt que de donner une sauvegarde impossible à réimporter.
 
 À l'import : le format, le projet (mêmes règles qu'un enregistrement) et la présence de chaque image sont vérifiés ; chaque image est relue (PNG, JPG ou WebP), chaque modèle revérifié comme à l'envoi. Une image garde son identifiant s'il est libre ou s'il désigne déjà la même image, sinon elle en reçoit un nouveau et le projet est mis à jour. Le projet garde son identifiant s'il est libre ; sinon il est rangé à côté, sous un nouvel identifiant et le nom « … (importé) ». Ainsi, un projet exporté puis réimporté ailleurs est identique, image comprise.
 
@@ -373,7 +374,7 @@ Produits gardés par l'utilisateur pour **tous** ses projets, dans `data/library
 type Library = { version: 2; products: Product[] }   // identifiants « l1 », « l2 »…
 ```
 
-Version 1 → 2 (étape 15) : chaque fiche reçoit `modelId: null`. La bibliothèque garde le modèle 3D d'une fiche ; poser le produit le recopie avec elle.
+Version 1 → 2 (étape 15) : chaque fiche reçoit `modelId: null`. La bibliothèque garde le modèle 3D d'une fiche ; poser le produit le recopie avec elle, et ne réutilise une fiche du projet que si elle a le même modèle. Garder une fiche avec modèle dont le double (même nom, dimensions, lien) est déjà dans la bibliothèque sans ce modèle lui donne ce modèle, sans doublon.
 
 - La bibliothèque n'est **pas** une source du projet : poser un de ses produits **copie** sa fiche dans `project.products` (réutilisée si une fiche identique, prix compris, y est déjà). Le projet reste complet à lui seul ; retirer un produit de la bibliothèque ne change aucun projet.
 - Même produit : même nom, mêmes dimensions, même lien. Un produit déjà présent n'est pas ajouté une seconde fois.

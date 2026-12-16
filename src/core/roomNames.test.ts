@@ -64,13 +64,20 @@ describe('appliquer les noms proposés', () => {
     const rooms = computeRooms(p, 'project')
     const r = applyRoomNames(
       p,
-      rooms.slice(0, 2).map((room, k) => ({ polygon: room.polygon, at: room.anchor, name: k ? 'Bureau' : 'Cuisine' })),
+      rooms.slice(0, 2).map((room, k) => ({ roomKey: room.key, polygon: room.polygon, at: room.anchor, name: k ? 'Bureau' : 'Cuisine' })),
     )
     if (!r.ok) throw new Error(r.reason)
     expect(r.value.count).toBe(2)
     const names = computeRooms(r.project, 'existing').map((x) => x.label?.name)
     expect(names).toContain('Cuisine')
     expect(names).toContain('Bureau')
+  })
+
+  it('refuse si une pièce proposée n’existe plus (murs, niveau ou vue changés depuis la lecture)', () => {
+    const p = base()
+    const room = computeRooms(p, 'project')[0]!
+    const r = applyRoomNames(p, [{ roomKey: 'n1,n99', polygon: room.polygon, at: room.anchor, name: 'Cuisine' }])
+    expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('Relis les noms') })
   })
 })
 

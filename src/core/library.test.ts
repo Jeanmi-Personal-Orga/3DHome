@@ -40,6 +40,23 @@ describe('bibliothèque partagée', () => {
     expect(copied.project.products.find((x) => x.id === copied.productId)!.modelId).toBe('b'.repeat(24))
   })
 
+  it('le modèle 3D compte : une fiche sans modèle n’est pas réutilisée pour un produit qui en a un, et la bibliothèque reçoit le modèle', () => {
+    const withModel = { ...sofa, modelId: 'c'.repeat(24) }
+    // Le projet a déjà le même canapé, sans modèle : poser celui de la bibliothèque crée une fiche avec modèle.
+    const start = copyToProject(project(), { ...sofa, id: 'l9' }).project
+    const placed = copyToProject(start, { ...withModel, id: 'l1' })
+    expect(placed.project.products).toHaveLength(2)
+    expect(placed.project.products.find((x) => x.id === placed.productId)!.modelId).toBe('c'.repeat(24))
+    // La bibliothèque a le canapé sans modèle : garder la fiche avec modèle lui donne ce modèle, sans doublon.
+    const lib = addToLibrary(emptyLibrary(), [sofa]).library
+    const r = addToLibrary(lib, [withModel])
+    expect(r.library.products).toHaveLength(1)
+    expect(r.library.products[0]!.modelId).toBe('c'.repeat(24))
+    expect(r.added).toEqual([r.library.products[0]!.id])
+    // Déjà là, même modèle : ignorée.
+    expect(addToLibrary(r.library, [withModel]).skipped).toBe(1)
+  })
+
   it('retire une fiche', () => {
     const { library } = addToLibrary(emptyLibrary(), [sofa, lamp])
     expect(removeFromLibrary(library, 'l1').products.map((x) => x.name)).toEqual(['Lampe'])

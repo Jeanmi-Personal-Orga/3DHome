@@ -53,16 +53,48 @@ export function levelView(p: Project, levelId: string): Project {
  * et les produits (communs à tous les niveaux) sont repris tels quels.
  */
 export function mergeLevel(p: Project, levelId: string, view: Project): Project {
-  if (levelId === MAIN_LEVEL_ID) return { ...view, mainLevel: p.mainLevel, levels: p.levels }
+  const { products, items } = shareProducts(p, levelId, view)
+  const v = { ...view, products, items }
+  if (levelId === MAIN_LEVEL_ID) return { ...v, mainLevel: p.mainLevel, levels: p.levels }
   const root = levelView(p, MAIN_LEVEL_ID)
   return {
     ...root,
-    name: view.name,
-    updatedAt: view.updatedAt,
-    settings: view.settings,
-    products: view.products,
-    levels: p.levels.map((l) => (l.id === levelId ? { ...l, ...planOf(view) } : l)),
+    name: v.name,
+    updatedAt: v.updatedAt,
+    settings: v.settings,
+    products: v.products,
+    levels: p.levels.map((l) => (l.id === levelId ? { ...l, ...planOf(v) } : l)),
   }
+}
+
+/**
+ * Les fiches produits sont communes à tous les niveaux, mais une opération ne voit que les objets de son niveau.
+ * Ici, avec tous les niveaux sous les yeux : une fiche retirée qui sert encore ailleurs est gardée ; une fiche dont
+ * les dimensions ont changé et qui sert ailleurs reste telle quelle pour les autres niveaux, et les objets de ce
+ * niveau passent sur une copie (changer les dimensions d'un objet ne change jamais les autres, docs/DONNEES.md).
+ * Le nom, le prix, le lien, la couleur et le modèle restent communs, comme sur un seul niveau.
+ */
+function shareProducts(p: Project, levelId: string, view: Project): Pick<Project, 'products' | 'items'> {
+  const elsewhere = new Set(
+    levelViews(p)
+      .filter(({ level }) => level.id !== levelId)
+      .flatMap(({ view: other }) => other.items.map((i) => i.productId)),
+  )
+  if (elsewhere.size === 0) return { products: view.products, items: view.items }
+  let products = view.products
+  let items = view.items
+  for (const old of p.products) {
+    if (!elsewhere.has(old.id)) continue
+    const now = products.find((x) => x.id === old.id)
+    if (!now) {
+      products = [...products, old]
+    } else if (now.width !== old.width || now.depth !== old.depth || now.height !== old.height) {
+      const copy = { ...now, id: nextId('p', products) }
+      products = [...products.map((x) => (x.id === old.id ? { ...now, width: old.width, depth: old.depth, height: old.height } : x)), copy]
+      items = items.map((i) => (i.productId === old.id ? { ...i, productId: copy.id } : i))
+    }
+  }
+  return { products, items }
 }
 
 /** Chaque niveau avec sa vue, du plus bas au plus haut. */

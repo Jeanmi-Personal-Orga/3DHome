@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fixture from '../../fixtures/appartement-test.json'
 import { compareProjects } from './compare'
 import { budgetCsv, computeBudget } from './costs'
-import { placeProduct } from './furniture'
+import { deleteItem, placeCatalogItem, placeProduct, resizeItem, updateProduct } from './furniture'
 import { addLevel, adjacentLevel, computeProjectBudget, copyWallsFrom, isLevelEmpty, levelBelow, levelList, levelView, mergeLevel, projectBudgetCsv, removeLevel, updateLevel } from './levels'
 import { projectImageIds } from './projectFile'
 import { MAIN_LEVEL_ID, parseProject, type Project } from './schema'
@@ -145,3 +145,48 @@ describe('niveaux', () => {
 function getElevation(p: Project, id: string) {
   return levelList(p).find((l) => l.id === id)!.elevation
 }
+
+describe('fiches produits communes à tous les niveaux', () => {
+  const twoLevels = () => {
+    let p = ok(addLevel(load())).project
+    const id = p.levels[0]!.id
+    // Le même canapé du catalogue sur le niveau principal et sur l'étage.
+    p = onLevel(p, MAIN_LEVEL_ID, (v) => placeCatalogItem(v, 'sofa', { x: 2500, y: 3000 }, { tolerance: 0, disabled: true })).project
+    const productId = p.items.at(-1)!.productId
+    p = onLevel(p, id, (v) => placeCatalogItem(v, 'sofa', { x: 2500, y: 3000 }, { tolerance: 0, disabled: true })).project
+    expect(p.levels[0]!.items[0]!.productId).toBe(productId)
+    return { p, id, productId }
+  }
+
+  it('supprimer un objet sur un niveau ne retire pas une fiche encore utilisée sur un autre', () => {
+    const { p, id, productId } = twoLevels()
+    const after = onLevel(p, id, (v) => deleteItem(v, v.items[0]!.id)).project
+    expect(after.products.some((x) => x.id === productId)).toBe(true)
+    expect(parseProject(after).ok).toBe(true)
+    // Plus utilisée nulle part : la copie du catalogue disparaît, comme sur un seul niveau.
+    const main = after.items.find((x) => x.productId === productId)!
+    const none = onLevel(after, MAIN_LEVEL_ID, (v) => deleteItem(v, main.id)).project
+    expect(none.products.some((x) => x.id === productId)).toBe(false)
+  })
+
+  it('redimensionner un objet sur un niveau ne change pas les objets identiques des autres niveaux', () => {
+    const { p, id, productId } = twoLevels()
+    const width = p.products.find((x) => x.id === productId)!.width
+    const after = onLevel(p, id, (v) => resizeItem(v, v.items[0]!.id, { width: width - 200 })).project
+    expect(after.products.find((x) => x.id === productId)!.width).toBe(width)
+    const upper = after.levels[0]!.items[0]!
+    expect(upper.productId).not.toBe(productId)
+    expect(after.products.find((x) => x.id === upper.productId)!.width).toBe(width - 200)
+    // Depuis le niveau principal, même chose dans l'autre sens (sur les deux niveaux d'origine).
+    const main = p.items.find((x) => x.productId === productId)!
+    const back = onLevel(p, MAIN_LEVEL_ID, (v) => resizeItem(v, main.id, { depth: 500 })).project
+    expect(back.products.find((x) => x.id === productId)!.depth).not.toBe(500)
+    expect(back.levels[0]!.items[0]!.productId).toBe(productId)
+    const moved = back.items.find((x) => x.id === main.id)!
+    expect(back.products.find((x) => x.id === moved.productId)!.depth).toBe(500)
+    // Le nom et le prix, eux, valent pour tous les objets identiques, sur tous les niveaux.
+    const renamed = onLevel(after, id, (v) => updateProduct(v, upper.productId, { name: 'Canapé étage' }, '2026-12-16')).project
+    expect(renamed.products.find((x) => x.id === upper.productId)!.name).toBe('Canapé étage')
+    expect(parseProject(back).ok).toBe(true)
+  })
+})

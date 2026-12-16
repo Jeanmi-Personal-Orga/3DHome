@@ -353,7 +353,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         ) : (
           <>
             <BackgroundPanel project={project} />
-            <RoomNamesPanel project={project} />
+            {/* Les propositions ne valent que pour ce niveau, cette vue et cette image : le panneau repart de zéro si l'un change. */}
+            <RoomNamesPanel key={`${levelId}:${view}:${project.background?.imageId ?? ''}`} project={project} />
             <ProjectSettings project={project} apply={apply} />
           </>
         )}

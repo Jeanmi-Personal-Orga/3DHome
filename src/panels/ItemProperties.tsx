@@ -10,6 +10,7 @@ import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
 import { useLibraryStore } from '../store/libraryStore'
 import { sameProduct } from '../core/library'
+import { levelViews } from '../core/levels'
 import { ColorField, LengthField, reason as res, useEditable } from './fields'
 import { useModel } from '../view3d/models'
 
@@ -31,7 +32,9 @@ export function ItemProperties({ item }: { item: Item }) {
   const { select, notify } = useEditorStore.getState()
   const product = productOf(project, item)
   const unit = project.settings.displayUnit
-  const sharedBy = project.items.filter((i) => i.productId === product.id).length
+  // Les fiches sont communes à tous les niveaux : les objets identiques se comptent partout.
+  const doc = useProjectStore((s) => s.doc)
+  const sharedBy = (doc ? levelViews(doc).flatMap(({ view }) => view.items) : project.items).filter((i) => i.productId === product.id).length
   const conflict = useMemo(() => itemConflicts(project).has(item.id), [project, item.id])
   const library = useLibraryStore((s) => s.library)
   const [refreshing, setRefreshing] = useState(false)
@@ -74,7 +77,8 @@ export function ItemProperties({ item }: { item: Item }) {
       setRefreshing(false)
     }
   }
-  const inLibrary = !!library?.products.some((x) => sameProduct(x, product))
+  // Déjà dans la bibliothèque, modèle 3D compris : sinon « Garder » lui donne ce modèle.
+  const inLibrary = !!library?.products.some((x) => sameProduct(x, product) && (!product.modelId || x.modelId === product.modelId))
 
   // Chaque enregistrement vise l'objet et la fiche affichés au moment de la frappe (voir useEditable).
   const name = useEditable(product.name)

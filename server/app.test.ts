@@ -291,6 +291,22 @@ describe('export, import, duplication et restauration', () => {
     await rm(other, { recursive: true, force: true })
   })
 
+  it('un export trop lourd pour être réimporté est refusé avec un message, et l’import accepte ce que l’export produit', async () => {
+    const glb = tinyGlb()
+    const small = createApp(dir, { maxProjectFileBytes: 4000 })
+    const { id: modelId } = (await (await small.request('/api/models', { method: 'POST', headers: local, body: glb as Uint8Array<ArrayBuffer> })).json()) as { id: string }
+    const project = { ...fixture, products: fixture.products.map((x, i) => (i === 0 ? { ...x, modelId } : x)) }
+    expect((await put('appartement-test', project)).status).toBe(200)
+    const tooBig = await small.request('/api/projects/appartement-test/export', { headers: local })
+    expect(tooBig.status).toBe(413)
+    expect((await tooBig.json()).error).toMatch(/trop lourd/)
+    // Avec une limite suffisante, le même fichier se réimporte : l'export et l'import ont la même limite.
+    const roomy = createApp(dir, { maxProjectFileBytes: 64_000 })
+    const file = await (await roomy.request('/api/projects/appartement-test/export', { headers: local })).json()
+    const r = await roomy.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(file) })
+    expect(r.status).toBe(200)
+  })
+
   it('réimporter à côté de l’original ne l’écrase pas', async () => {
     expect((await put('appartement-test', fixture)).status).toBe(200)
     const file = await (await app.request('/api/projects/appartement-test/export', { headers: local })).json()

@@ -3,7 +3,7 @@
  * (navigateur) ; ici, logique pure : reconnaître un nom de pièce dans un texte mal lu, et le rattacher à une pièce.
  */
 import type { Vec } from './geometry'
-import { pointInPolygon, setRoomName, type Room } from './rooms'
+import { computeRooms, pointInPolygon, setRoomName, type Room } from './rooms'
 import type { Project } from './schema'
 import type { Result } from './walls'
 import type { Background } from './background'
@@ -186,8 +186,11 @@ export function proposeRoomNames(rooms: Room[], lines: OcrLine[], bg: Pick<Backg
   return [...best.values()].map((b) => b.proposal)
 }
 
-/** Nomme plusieurs pièces en une seule opération (un seul Ctrl+Z). Refusé en entier si une pièce ne peut pas l'être. */
-export function applyRoomNames(p: Project, proposals: Pick<RoomNameProposal, 'polygon' | 'at' | 'name'>[]): Result<{ count: number }> {
+/** Nomme plusieurs pièces en une seule opération (un seul Ctrl+Z). Refusé en entier si une pièce n'existe plus ou ne peut pas être nommée. */
+export function applyRoomNames(p: Project, proposals: Pick<RoomNameProposal, 'roomKey' | 'polygon' | 'at' | 'name'>[]): Result<{ count: number }> {
+  // Les pièces ont pu changer depuis la lecture (murs, niveau, vue) : chaque proposition doit désigner une pièce qui existe encore.
+  const keys = new Set([...computeRooms(p, 'existing'), ...computeRooms(p, 'project')].map((r) => r.key))
+  if (proposals.some((x) => !keys.has(x.roomKey))) return { ok: false, reason: 'Les pièces ont changé depuis la lecture de l’image. Relis les noms sur l’image.' }
   let q = p
   for (const x of proposals) {
     const r = setRoomName(q, x.polygon, x.name, x.at)

@@ -425,3 +425,39 @@ describe('murs en biais lus sur l’image', () => {
     expect(snapToImage(walls, { x: 3030, y: 40 }, 50)!.point).toEqual({ x: 3000, y: 0 })
   })
 })
+
+describe('murs droits entre deux murs en biais parallèles', () => {
+  it.each([
+    [60, 5],
+    [60, 0],
+    [45, 0],
+    [70, 0],
+    [35, 0],
+    [20, 0],
+  ])('une pièce en parallélogramme (côtés à %i°, bouts prolongés de %i px) : ses quatre murs sont proposés', (angle, extend) => {
+    // Haut de (20, 20) à (220, 20), côtés penchés du même côté, 140 px plus bas ; murs de 10 px.
+    const dx = Math.round(140 / Math.tan((angle * Math.PI) / 180))
+    const img = draw(260 + dx, 190, [])
+    const axes: [number, number][] = [
+      [20, 20],
+      [220, 20],
+      [220 + dx, 160],
+      [20 + dx, 160],
+    ]
+    axes.forEach((a, i) => {
+      const b = axes[(i + 1) % axes.length]!
+      bar(img, a[0], a[1], b[0], b[1], 10, W, extend)
+    })
+    const d = detectWalls(img)
+    if (!d.ok) throw new Error(d.reason)
+    expect(byAxis(d.bands, 'h')).toHaveLength(2)
+    expect(slanted(d.bands)).toHaveLength(2)
+    const r = acceptWalls(createEmptyProject('t', 'T', '2026-12-16T10:00:00.000Z'), toPlan(d.bands, { x: 0, y: 0, mmPerPixel: 20 }), {
+      height: 2500,
+      status: 'existing',
+      structure: 'unknown',
+    })
+    if (!r.ok) throw new Error(r.reason)
+    expect(computeRooms(r.project, 'existing')).toHaveLength(1)
+  })
+})

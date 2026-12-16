@@ -5,6 +5,9 @@ import { relative } from 'node:path'
 import { ImageStore, MAX_IMAGE_BYTES } from './images'
 import { ModelStore } from './models'
 import { MAX_MODEL_BYTES } from '../src/core/glb'
+
+/** Taille maximale d'un fichier de projet exporté (proche de la plus longue chaîne que Node sait lire d'un coup). */
+export const MAX_PROJECT_FILE_BYTES = 500 * 1024 * 1024
 import { parseProject, type Project } from '../src/core/schema'
 import { duplicateProject, exportFileName, makeProjectFile, parseProjectFile, projectImageIds, projectModelIds, remapImages, remapModels } from '../src/core/projectFile'
 import { Storage } from './storage'
@@ -38,7 +41,8 @@ export function isLocalOrigin(origin: string | undefined): boolean {
 }
 
 /** `pageTransport` : remplacé dans les tests par les pages fictives de fixtures/pages (aucune sortie réseau). */
-export function createApp(dataDir: string, options: { staticDir?: string; pageTransport?: Transport } = {}) {
+export function createApp(dataDir: string, options: { staticDir?: string; pageTransport?: Transport; maxProjectFileBytes?: number } = {}) {
+  const maxFile = options.maxProjectFileBytes ?? MAX_PROJECT_FILE_BYTES
   const storage = new Storage(dataDir)
   const images = new ImageStore(dataDir)
   const models = new ModelStore(dataDir)
@@ -113,12 +117,16 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
       embeddedModels.push({ id: modelId, data: Buffer.from(m).toString('base64') })
     }
     const file = makeProjectFile(r.project, embedded, new Date().toISOString(), embeddedModels)
+    // Un export qu'on ne pourrait pas réimporter ne sert à rien : refusé avec un message, plutôt qu'une sauvegarde inutilisable.
+    const size = [...embedded, ...embeddedModels].reduce((n, x) => n + x.data.length, 0) + JSON.stringify(r.project).length
+    if (size > maxFile)
+      return c.json({ error: 'Projet trop lourd pour un seul fichier (plus de 500 Mo) : retire des modèles 3D ou des images très lourds, puis exporte à nouveau.' }, 413)
     c.header('content-disposition', `attachment; filename="${exportFileName(r.project)}"`)
     return c.json(file)
   })
 
   /** Réimporte un fichier exporté. Un projet existant n'est jamais écrasé : en cas de doublon, nouvel identifiant. */
-  app.post('/api/projects/import', bodyLimit({ maxSize: 200 * 1024 * 1024, onError: (c) => c.json({ error: 'Fichier trop lourd.' }, 413) }), async (c) => {
+  app.post('/api/projects/import', bodyLimit({ maxSize: maxFile, onError: (c) => c.json({ error: 'Fichier trop lourd : 500 Mo au maximum.' }, 413) }), async (c) => {
     let body: unknown
     try {
       body = await c.req.json()
