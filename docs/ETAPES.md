@@ -157,6 +157,15 @@ Ajout demandé le 16/12/2026. Relier les points électriques et d'eau (étape 10
 - [x] Prix au mètre, inconnu par défaut ; le budget regroupe les tracés par type, statut et prix avec leur longueur totale, arrondie au centime ; un prix inconnu rend le total provisoire
 - [x] Chaque type a son trait sur le plan (jamais la couleur seule), repris à l'impression avec une légende ; l'export CSV, les variantes et les niveaux comptent les tracés
 
+## Étape 14 : Tracés en 3D
+
+Ajout demandé le 16/12/2026. Voir les gaines et tuyaux de l'étape 13 dans la vue 3D. Aucun changement du format de projet.
+
+- [x] Chaque tracé s'affiche en 3D comme un tube à la hauteur de son type (gaine sous le plafond, alimentation et évacuation près du sol), avec une verticale jusqu'à chaque point électrique ou d'eau qu'il relie
+- [x] Chaque type a sa couleur et son diamètre ; vue Projet : les tracés après travaux (sans les déposés) ; vue Existant : sans les tracés à créer ; un clic sélectionne le tracé
+- [x] Une case « Afficher les gaines et tuyaux » les masque ou les montre, gardée comme préférence d'affichage
+- [x] Dans les propriétés, « Compter les verticales » reprend la longueur des verticales dessinées en 3D comme montées et descentes, en une seule opération annulable
+
 ## Idées pour plus tard
 
-Import de modèles GLB personnels, tracés en 3D, détection automatique des noms de pièces.
+Import de modèles GLB personnels, détection automatique des noms de pièces.

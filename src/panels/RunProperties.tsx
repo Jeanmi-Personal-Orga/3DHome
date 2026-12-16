@@ -1,7 +1,7 @@
 /** Propriétés d'un tracé (étape 13) : type, longueur, montées et descentes, prix au mètre, déposer, supprimer. */
 import { useEffect, useState } from 'react'
 import { formatLength, formatMoney, moneyToInput, parseMoney } from '../core/format'
-import { deleteRun, keepRun, planLength, removeRun, RUN_KIND_ORDER, runLength, RUNS, samePriceForSimilarRuns, updateRun } from '../core/runs'
+import { deleteRun, keepRun, planLength, removeRun, RUN_KIND_ORDER, runLength, runPath3d, RUNS, samePriceForSimilarRuns, updateRun } from '../core/runs'
 import type { Run, RunKind } from '../core/schema'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
@@ -18,6 +18,7 @@ export function RunProperties({ run: r }: { run: Run }) {
   const status = view === 'existing' && r.status === 'removed' ? 'existing' : r.status
   const priced = status !== 'existing'
   const length = runLength(r)
+  const drops = runPath3d(project, r).drops
   const tell = (x: { ok: boolean; reason?: string }) => {
     const why = res(x)
     if (why) notify(why)
@@ -56,6 +57,17 @@ export function RunProperties({ run: r }: { run: Run }) {
         Sur le plan : {formatLength(Math.round(planLength(r.points)), unit)} ({r.points.length - 1} segment{r.points.length > 2 ? 's' : ''}). Glisse un sommet pour le déplacer.
       </p>
       <LengthField id="run-extra" label="Montées et descentes" mm={r.extra} unit={unit} allowZero onCommit={(v) => res(apply((p) => updateRun(p, r.id, { extra: v })))} />
+      {drops > 0 && drops !== r.extra && (
+        <button
+          type="button"
+          className="btn"
+          data-testid="run-count-drops"
+          title="Les verticales vont de la hauteur du tracé à celle des points électriques ou d’eau qu’il relie, comme dans la vue 3D."
+          onClick={() => tell(apply((p) => updateRun(p, r.id, { extra: drops })))}
+        >
+          Compter les verticales ({formatLength(drops, unit)})
+        </button>
+      )}
       <p className="hint">
         Longueur comptée : <strong data-testid="run-length">{formatLength(length, 'm')}</strong>
       </p>

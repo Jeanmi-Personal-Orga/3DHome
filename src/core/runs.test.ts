@@ -4,7 +4,7 @@ import { compareProjects } from './compare'
 import { budgetCsv, computeBudget } from './costs'
 import { addFitting } from './fittings'
 import { addLevel, computeProjectBudget, mergeLevel, levelView, projectBudgetCsv } from './levels'
-import { addRun, deleteRun, keepRun, moveRunPoint, removeRun, runLength, runLines, runsOfView, samePriceForSimilarRuns, snapRunPoint, updateRun } from './runs'
+import { addRun, deleteRun, runHeight, runPath3d, keepRun, moveRunPoint, removeRun, runLength, runLines, runsOfView, samePriceForSimilarRuns, snapRunPoint, updateRun } from './runs'
 import { parseProject, type Project } from './schema'
 
 const base = (): Project => {
@@ -266,5 +266,56 @@ describe('tracés : gaines et tuyaux', () => {
     expect(doc.levels[0]!.runs).toHaveLength(1)
     expect(computeProjectBudget(doc).total - computeBudget(a).total).toBe(3000)
     expect(projectBudgetCsv(doc)).toContain('Étage 1;Travaux;Tuyaux d’alimentation d’eau à créer;1,5;m;20,00;30,00;')
+  })
+})
+
+describe('tracés en 3D', () => {
+  it('à plat à la hauteur de son type, avec une verticale vers chaque point relié', () => {
+    let p = base()
+    // Interrupteur à 1 100 mm, point lumineux au plafond (2 500 mm) ; gaine sous le plafond à 2 450 mm.
+    p = ok(addFitting(p, 'switch', { x: 1000, y: 350 }, 'project')).project
+    p = ok(addFitting(p, 'light', { x: 2500, y: 3000 }, 'project')).project
+    p = ok(
+      addRun(
+        p,
+        'electric',
+        [
+          { x: 1000, y: 100 },
+          { x: 1000, y: 3000 },
+          { x: 2500, y: 3000 },
+        ],
+        'project',
+      ),
+    ).project
+    const { points, drops } = runPath3d(p, p.runs[0]!)
+    expect(points).toEqual([
+      { x: 1000, y: 100, z: 1100 },
+      { x: 1000, y: 100, z: 2450 },
+      { x: 1000, y: 3000, z: 2450 },
+      { x: 2500, y: 3000, z: 2450 },
+      { x: 2500, y: 3000, z: 2500 },
+    ])
+    // 1 350 + 50 mm.
+    expect(drops).toBe(1400)
+    // Tuyaux : alimentation à 150 mm, évacuation à 100 mm ; une extrémité libre n'a pas de verticale.
+    expect(runHeight(p, 'water-supply')).toBe(150)
+    p = ok(
+      addRun(
+        p,
+        'drain',
+        [
+          { x: 0, y: 0 },
+          { x: 500, y: 0 },
+        ],
+        'project',
+      ),
+    ).project
+    expect(runPath3d(p, p.runs[1]!)).toEqual({
+      points: [
+        { x: 0, y: 0, z: 100 },
+        { x: 500, y: 0, z: 100 },
+      ],
+      drops: 0,
+    })
   })
 })

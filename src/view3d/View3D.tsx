@@ -13,6 +13,8 @@ import { computeRooms, wallsOfView, type Room } from '../core/rooms'
 import type { Item, Product, Project } from '../core/schema'
 import { productOf } from '../core/furniture'
 import { FITTINGS } from '../core/fittings'
+import { runPath3d } from '../core/runs'
+import type { Run } from '../core/schema'
 import { itemParts, type Tone } from '../core/furniture3d'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
@@ -75,6 +77,8 @@ export function View3D() {
   const hasBackground = useProjectStore((s) => !!s.project?.background)
   const { setCamera, setHideNearWalls } = useEditorStore.getState()
   const [showUpper, setShowUpper] = usePreference('3d:upper-levels', false)
+  const [showRuns, setShowRuns] = usePreference('3d:runs', true)
+  const hasRuns = useProjectStore((s) => !!s.doc && levelViews(s.doc).some(({ view: v }) => v.runs.length > 0))
   const hasUpper = useProjectStore((s) => {
     const base = s.doc && getLevel(s.doc, s.levelId)
     return !!base && !!s.doc && [s.doc.mainLevel.elevation, ...s.doc.levels.map((l) => l.elevation)].some((e) => e > base.elevation)
@@ -142,6 +146,12 @@ export function View3D() {
             Masquer les murs devant la caméra
           </label>
         )}
+        {hasRuns && (
+          <label className="check">
+            <input type="checkbox" checked={showRuns} onChange={(e) => setShowRuns(e.target.checked)} data-testid="show-runs" />
+            Afficher les gaines et tuyaux
+          </label>
+        )}
         {hasUpper && (
           <label className="check">
             <input type="checkbox" checked={showUpper} onChange={(e) => setShowUpper(e.target.checked)} data-testid="show-upper-levels" />
@@ -155,13 +165,13 @@ export function View3D() {
           : 'Glisser : regarder autour · Flèches ou ZQSD : avancer et tourner · Échap : vue d’ensemble'}
       </p>
       <Guard>
-        <Scene showUpper={showUpper} />
+        <Scene showUpper={showUpper} showRuns={showRuns} />
       </Guard>
     </div>
   )
 }
 
-function Scene({ showUpper }: { showUpper: boolean }) {
+function Scene({ showUpper, showRuns }: { showUpper: boolean; showRuns: boolean }) {
   const project = useProjectStore((s) => s.project)!
   const camera = useEditorStore((s) => s.camera)
   const down = useRef<{ x: number; y: number } | null>(null)
@@ -182,8 +192,10 @@ function Scene({ showUpper }: { showUpper: boolean }) {
       <hemisphereLight args={['#ffffff', '#e8e2d8', 1.5]} />
       <directionalLight position={[6, 14, 9]} intensity={1.6} />
       <directionalLight position={[-8, 6, -6]} intensity={0.6} />
-      <Model project={project} />
-      <OtherLevels showUpper={showUpper} />
+      <ShowRuns.Provider value={showRuns}>
+        <Model project={project} />
+        <OtherLevels showUpper={showUpper} />
+      </ShowRuns.Provider>
       {camera.kind === 'orbit' ? <OrbitView project={project} /> : <InsideView at={camera.at} />}
       <CaptureBridge />
     </Canvas>
@@ -413,6 +425,7 @@ function Model({ project }: { project: Project }) {
   const solids = useMemo(() => computeSolids(project, view), [project, view])
   const rooms = useMemo(() => computeRooms(project, view), [project, view])
   const active = useContext(ActiveLevel)
+  const showRuns = useContext(ShowRuns)
   const current = useEditorStore((s) => s.selection)
   const selection = active ? current : null
   const materials = useMemo(
@@ -459,6 +472,55 @@ function Model({ project }: { project: Project }) {
       ))}
       {view === 'project' && <Furniture project={project} selectedId={selection?.kind === 'item' ? selection.id : null} />}
       <Fittings project={project} view={view} selectedId={selection?.kind === 'fitting' ? selection.id : null} />
+      {showRuns && <Runs project={project} view={view} selectedId={selection?.kind === 'run' ? selection.id : null} />}
+    </group>
+  )
+}
+
+/** Couleur et diamètre (mm) des tracés en 3D ; un peu plus gros que nature, pour rester visibles en vue d'ensemble. */
+const RUN_LOOK: Record<Run['kind'], { color: string; diameter: number }> = {
+  electric: { color: '#d08a2e', diameter: 30 },
+  'water-supply': { color: '#3f72b5', diameter: 30 },
+  drain: { color: '#7d8590', diameter: 60 },
+}
+const UP = new THREE.Vector3(0, 1, 0)
+
+/**
+ * Gaines et tuyaux : un cylindre par segment du chemin 3D (`runPath3d`), une sphère à chaque coude.
+ * Comme les points, la vue Projet montre l'état après travaux (sans les déposés) ; la vue Existant, sans les tracés à créer.
+ */
+function Runs({ project, view, selectedId }: { project: Project; view: 'existing' | 'project'; selectedId: string | null }) {
+  const kit = useFurnitureKit()
+  const active = useContext(ActiveLevel)
+  const shown = project.runs.filter((r) => (view === 'project' ? r.status !== 'removed' : r.status !== 'new'))
+  return (
+    <group>
+      {shown.map((r) => {
+        const look = RUN_LOOK[r.kind]
+        const material = kit.material(r.id === selectedId ? '#2f5d50' : look.color, false)
+        const d = look.diameter / 1000
+        const pts = runPath3d(project, r).points.map((v) => new THREE.Vector3(...toWorld(v, v.z)))
+        const select = (e: ThreeEvent<MouseEvent>) => {
+          if (!active || !isClick(e)) return
+          e.stopPropagation()
+          useEditorStore.getState().select({ kind: 'run', id: r.id })
+        }
+        return (
+          <group key={r.id} userData={{ runId: r.id }} onClick={select}>
+            {pts.slice(1).map((b, i) => {
+              const a = pts[i]!
+              const len = a.distanceTo(b)
+              if (len === 0) return null
+              const dir = b.clone().sub(a).normalize()
+              const q = new THREE.Quaternion().setFromUnitVectors(UP, dir)
+              return <mesh key={i} geometry={kit.cylinder} material={material} position={a.clone().add(b).multiplyScalar(0.5)} quaternion={q} scale={[d, len, d]} />
+            })}
+            {pts.map((v, i) => (
+              <mesh key={`j${i}`} geometry={kit.sphere} material={material} position={v} scale={[d, d, d]} />
+            ))}
+          </group>
+        )
+      })}
     </group>
   )
 }
@@ -481,6 +543,8 @@ const isClick = (e: ThreeEvent<MouseEvent>) => e.delta < 4
  * n'a pas de sélection et ses murs ne sont jamais masqués (leurs identifiants sont propres à leur niveau).
  */
 const ActiveLevel = createContext(true)
+/** Case « Afficher les gaines et tuyaux ». */
+const ShowRuns = createContext(true)
 
 type Materials = Record<'side' | 'top' | 'selectedSide' | 'selectedTop' | 'floor' | 'selectedFloor' | 'glass' | 'selectedGlass', THREE.MeshStandardMaterial>
 

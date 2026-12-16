@@ -187,3 +187,28 @@ export function runLines(p: Project): RunLine[] {
   }
   return [...groups.values()]
 }
+
+/** Hauteur d'un tracé en 3D, au-dessus du sol (mm) : gaine sous le plafond, tuyaux au ras du sol. */
+export function runHeight(p: Project, kind: RunKind): number {
+  return kind === 'electric' ? p.settings.wallHeight - RUN_CEILING_GAP : kind === 'water-supply' ? 150 : 100
+}
+/** Écart entre la gaine et le plafond, en mm. */
+export const RUN_CEILING_GAP = 50
+
+export type Vec3 = { x: number; y: number; z: number }
+
+/**
+ * Chemin 3D d'un tracé (mm ; x, y du plan, z = hauteur) : à plat à la hauteur de son type, avec une descente
+ * (ou montée) verticale à chaque extrémité posée sur un point électrique ou d'eau, jusqu'à la hauteur de ce point.
+ * `drops` : longueur totale de ces verticales, que l'on peut reprendre comme « montées et descentes ».
+ */
+export function runPath3d(p: Project, run: Run): { points: Vec3[]; drops: number } {
+  const h = runHeight(p, run.kind)
+  const at = (v: Vec) => p.fittings.find((f) => f.status !== 'removed' && dist(f, v) < 1)
+  const flat = run.points.map((v) => ({ x: v.x, y: v.y, z: h }))
+  const first = at(run.points[0]!)
+  const last = at(run.points.at(-1)!)
+  const points = [...(first && first.height !== h ? [{ ...flat[0]!, z: first.height }] : []), ...flat, ...(last && last.height !== h ? [{ ...flat.at(-1)!, z: last.height }] : [])]
+  const drops = (first ? Math.abs(first.height - h) : 0) + (last ? Math.abs(last.height - h) : 0)
+  return { points, drops: Math.round(drops) }
+}
