@@ -312,6 +312,16 @@ Une fiche produit peut porter un modèle 3D choisi par l'utilisateur (`modelId`)
 - **Illisible** (fichier absent, abîmé, vide) : les formes simples restent affichées et les propriétés de l'objet le disent.
 - Le plan 2D, les chevauchements et le budget ne dépendent que des dimensions de la fiche, jamais du modèle.
 
+## Noms des pièces lus sur l'image
+
+Analyse locale, dans le navigateur, sans rien enregistrer tant que l'utilisateur n'a pas validé.
+
+- **Lecture.** `tesseract.js` (moteur LSTM, données `fra` « best_int »), servi par l'application sous `/ocr/` : `worker.min.js`, les trois variantes du moteur (`tesseract-core-*-lstm.wasm.js`, choisie selon le navigateur) et `fra.traineddata.gz`. Copiés depuis `node_modules` à la compilation (greffon de `vite.config.ts`) ; aucune adresse extérieure, aucun cache du navigateur (`cacheMethod: 'none'`).
+- **Pièce par pièce** (`roomRects`) : pour chaque pièce de la vue affichée, le rectangle de son contour en pixels de l'image (`(x − bg.x) / mmPerPixel`), réduit de la demi-épaisseur du mur le plus épais + 2 px, limité à l'image ; une zone de moins de 12 px de côté est ignorée. Chaque zone est lue à part (découpage de page automatique) : les murs et le reste du dessin ne gênent pas. Une même image avec les mêmes zones n'est lue qu'une fois par visite.
+- **Reconnaissance** (`matchRoomName`) : texte mis en forme (minuscules, sans accents ni ponctuation, nombres décimaux d'un seul tenant) ; le plus long groupe de 1 à 3 mots qui donne un nom de `ROOM_NAMES` ou une abréviation connue (SdB, SdE, WC, Séj., Ch., Cuis., Dgt…) ; à une erreur près pour un mot de 5 lettres ou plus, deux pour 9 ou plus (une inversion de deux lettres voisines compte pour une erreur) ; un numéro de 1 ou 2 chiffres qui suit (ou collé : « CH2 ») est gardé. Surfaces, cotes et textes inconnus ne donnent rien.
+- **Propositions** (`proposeRoomNames`) : les mots d'une même ligne lus dans une même pièce (milieu du mot dans son contour), de confiance ≥ 45, forment un texte ; le texte le plus sûr l'emporte. Une pièce qui porte déjà le nom lu n'est pas proposée. Le nom s'écrit au point habituel de l'étiquette de la pièce.
+- **Appliquer** (`applyRoomNames`) : `setRoomName` pour chaque pièce cochée, en une seule opération (un seul `Ctrl+Z`), dans les deux vues.
+
 ## Export d'un projet
 
 Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }], models: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) et tous les modèles 3D des fiches produits y sont ; s'il en manque un, l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`). Un fichier exporté avant l'étape 15, sans `models`, reste lisible.

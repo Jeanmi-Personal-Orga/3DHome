@@ -35,6 +35,8 @@ Versions publiées au 15/12/2026, comme repère : three 0.187, fiber 9.8, drei 1
 
 **Choix fait à l'étape 1 :** TypeScript 6.0.3. typescript-eslint 8.76 refuse TypeScript 7.0 (« typescript-eslint does not support TS 7.0 »).
 
+**Ajout à l'étape 16 (accepté par l'utilisateur) :** `tesseract.js` 7.0 et `@tesseract.js-data/fra` 1.0, en dépendances de compilation, pour lire les noms des pièces sur l'image. Moteur et données sont servis par l'application (`/ocr/`), jamais depuis un CDN.
+
 N'ajoute pas d'autre dépendance sans expliquer pourquoi.
 
 ## Structure

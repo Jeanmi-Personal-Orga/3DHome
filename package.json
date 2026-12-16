@@ -36,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
+    "@tesseract.js-data/fra": "^1.0.0",
     "@types/node": "22.20.8",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -44,6 +45,7 @@
     "concurrently": "10.1.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "tesseract.js": "^7.0.0",
     "tsx": "4.23.16",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",

@@ -101,6 +101,8 @@ Ne jamais compter sur la couleur seule.
 
 **Propriétés d'un point électrique ou d'eau :** état, type, hauteur depuis le sol, prix de la création ou de la dépose (vide = à renseigner), « Même prix pour N autres … sans prix », Déposer ou Garder (vue Projet), Supprimer.
 
+**Noms des pièces** (panneau de droite, sous « Plan de fond », quand une image de fond est posée) : « Lire les noms sur l'image » lit les noms écrits dans chaque pièce (barre d'avancement en %). Les propositions s'affichent pièce par pièce : nom lu, surface, nom actuel (« aujourd'hui « Bureau » » ou « sans nom »), case cochée sauf si la pièce a déjà un nom. « Appliquer (N) » nomme les pièces cochées en une seule opération ; « Fermer » ne change rien. Sans pièce fermée, le panneau le dit ; sans nom reconnu ou image illisible, un message invite à nommer les pièces à la main.
+
 **Propriétés d'un tracé :** état, type, longueur sur le plan, « Montées et descentes », longueur comptée, prix du mètre (vide = à renseigner), coût du tracé, « Même prix pour N autres tracés de ce type sans prix », Déposer ou Garder (vue Projet), Supprimer (aussi touche Suppr). Avec l'outil Sélection, un clic sur le trait sélectionne le tracé ; ses sommets se glissent, avec le même accrochage qu'au tracé. « Compter les verticales (x m) », proposé quand le tracé relie des points, reprend comme montées et descentes la longueur des verticales dessinées en 3D.
 
 **Tracés en 3D :** tubes orange (gaine, sous le plafond), bleus (alimentation) et gris plus épais (évacuation, au ras du sol), avec une verticale vers chaque point relié ; un clic sélectionne le tracé. La case « Afficher les gaines et tuyaux », présente dès qu'un tracé existe, les masque ; c'est une préférence d'affichage gardée par le navigateur.

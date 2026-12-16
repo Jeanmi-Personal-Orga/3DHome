@@ -14,6 +14,7 @@ import { WallProperties } from './panels/WallProperties'
 import { OpeningProperties } from './panels/OpeningProperties'
 import { RoomProperties } from './panels/RoomProperties'
 import { BackgroundPanel } from './panels/BackgroundPanel'
+import { RoomNamesPanel } from './panels/RoomNamesPanel'
 import { BudgetPanel } from './panels/BudgetPanel'
 import { DemolishDialog } from './panels/DemolishDialog'
 import { ItemProperties } from './panels/ItemProperties'
@@ -352,6 +353,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         ) : (
           <>
             <BackgroundPanel project={project} />
+            <RoomNamesPanel project={project} />
             <ProjectSettings project={project} apply={apply} />
           </>
         )}

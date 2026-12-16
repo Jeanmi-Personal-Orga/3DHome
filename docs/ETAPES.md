@@ -175,6 +175,15 @@ Ajout demandé le 16/12/2026. Donner à un meuble son propre modèle 3D (fichier
 - [x] En 3D, le modèle remplace les formes simples de tous les objets de ce produit : agrandi ou réduit sans déformation pour tenir dans les dimensions de l'objet, centré, posé à sa hauteur de pose, tourné avec lui ; « Retirer le modèle » revient aux formes simples ; un modèle illisible laisse les formes simples et le dit
 - [x] Le plan 2D et le budget ne changent pas ; l'export d'un projet contient ses modèles et l'import les restaure ; la bibliothèque garde le modèle d'un produit
 
+## Étape 16 : Noms des pièces lus sur l'image
+
+Ajout demandé le 16/12/2026. Lire les noms écrits sur l'image du plan (Séjour, Cuisine, Chambre 2, SdB…) et les proposer pour les pièces tracées. Nouvelle dépendance acceptée : `tesseract.js` (reconnaissance de texte, Apache-2.0) et `@tesseract.js-data/fra` (données françaises, MIT), servis par l'application elle-même. Aucun changement du format de projet.
+
+- [x] « Lire les noms sur l'image » (image de fond présente et pièces fermées) analyse l'image dans le navigateur ; aucun fichier n'est demandé ailleurs qu'au serveur local (moteur, données françaises et image)
+- [x] Un mot lu dans une pièce est proposé s'il correspond à un nom de pièce connu, même mal lu d'une lettre ou abrégé (SdB, WC, Séj., Ch. 2), avec son numéro ; les surfaces, cotes et textes inconnus sont ignorés
+- [x] Les propositions s'affichent pièce par pièce, avec le nom actuel ; rien n'est changé sans validation ; « Appliquer » nomme les pièces cochées en une seule opération annulable ; une pièce déjà nommée n'est pas cochée par défaut
+- [x] Une image illisible ou sans nom reconnu affiche un message clair ; l'analyse est faite une seule fois par image
+
 ## Idées pour plus tard
 
-Détection automatique des noms de pièces.
+Aucune pour l’instant.

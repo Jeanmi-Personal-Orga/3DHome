@@ -405,3 +405,4 @@ p { margin: 0; }
 .run-mark { margin-left: auto; flex: none; }
 .fold-sub { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
 .field .field-title { font-size: 14px; color: var(--text-2); }
+.room-names { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
