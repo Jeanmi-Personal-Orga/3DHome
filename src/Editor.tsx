@@ -18,6 +18,8 @@ import { BudgetPanel } from './panels/BudgetPanel'
 import { DemolishDialog } from './panels/DemolishDialog'
 import { ItemProperties } from './panels/ItemProperties'
 import { FittingProperties } from './panels/FittingProperties'
+import { RunProperties } from './panels/RunProperties'
+import { deleteRun, runsOfView } from './core/runs'
 import { deleteFitting, fittingsOfView } from './core/fittings'
 import { Sidebar } from './panels/Sidebar'
 import { PrintSheet } from './panels/PrintSheet'
@@ -198,11 +200,11 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
       if (st.tool === 'wall' && st.draftFrom && /^[0-9.,]$/.test(e.key)) return
       const t = KEYS[k]
       if (t) setTool(t)
-      else if ((e.key === 'Delete' || e.key === 'Backspace') && (st.selection?.kind === 'wall' || st.selection?.kind === 'opening' || st.selection?.kind === 'item' || st.selection?.kind === 'fitting')) {
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && (st.selection?.kind === 'wall' || st.selection?.kind === 'opening' || st.selection?.kind === 'item' || st.selection?.kind === 'fitting' || st.selection?.kind === 'run')) {
         const sel = st.selection
         const r = useProjectStore
           .getState()
-          .apply((p) => (sel.kind === 'wall' ? deleteWall(p, sel.id) : sel.kind === 'item' ? deleteItem(p, sel.id) : sel.kind === 'fitting' ? deleteFitting(p, sel.id) : deleteOpening(p, sel.id)))
+          .apply((p) => (sel.kind === 'wall' ? deleteWall(p, sel.id) : sel.kind === 'item' ? deleteItem(p, sel.id) : sel.kind === 'fitting' ? deleteFitting(p, sel.id) : sel.kind === 'run' ? deleteRun(p, sel.id) : deleteOpening(p, sel.id)))
         if (r.ok) select(null)
         e.preventDefault()
       }
@@ -238,7 +240,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
   // Les meubles n'existent que dans la vue Projet.
   const selectedItem = selection?.kind === 'item' && view === 'project' ? project.items.find((i) => i.id === selection.id) : undefined
   const selectedFitting = selection?.kind === 'fitting' ? fittingsOfView(project, view).find((f) => f.id === selection.id) : undefined
-  const selectionExists = !selection || !!(selectedWall || selectedOpening || selectedRoom || selectedItem || selectedFitting)
+  const selectedRun = selection?.kind === 'run' ? runsOfView(project, view).find((r) => r.id === selection.id) : undefined
+  const selectionExists = !selection || !!(selectedWall || selectedOpening || selectedRoom || selectedItem || selectedFitting || selectedRun)
   useEffect(() => {
     if (!selectionExists) select(null)
   }, [selectionExists, select])
@@ -342,6 +345,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
           <ItemProperties item={selectedItem} />
         ) : selectedFitting ? (
           <FittingProperties fitting={selectedFitting} />
+        ) : selectedRun ? (
+          <RunProperties run={selectedRun} />
         ) : selectedRoom && selection?.kind === 'room' ? (
           <RoomProperties room={selectedRoom} at={selection.at} />
         ) : (

@@ -59,6 +59,7 @@ Choisir un objet ou un ensemble du catalogue active la pose : un aperçu suit le
 | Casser | K | Clic sur un mur, confirmation si besoin |
 | Mesurer | L | Deux clics, rien n'est enregistré |
 | Électricité et eau | E | Pose le type choisi dans la section « Électricité et eau » (prise par défaut) ; un aperçu suit le curseur, accroché au mur |
+| Tracé | — | Gaine, alimentation ou évacuation, choisie dans la section « Électricité et eau » (« Tracés (au mètre) »). Clic par clic ; le sommet s'accroche aux points, aux autres tracés et aux angles de 45° (cercle repère) ; la longueur s'affiche pendant le tracé. Double-clic ou Entrée termine, Échap annule le tracé en cours, Alt : sans accrochage |
 
 Aussi : `Ctrl+Z`, `Ctrl+Maj+Z`, `Ctrl+D` dupliquer, `R` tourner de 90°, `Suppr` supprimer, espace maintenu pour déplacer la vue, molette pour zoomer. Sur Mac, `Cmd` remplace `Ctrl`. Les raccourcis sont inactifs pendant la saisie dans un champ.
 
@@ -100,6 +101,8 @@ Ne jamais compter sur la couleur seule.
 
 **Propriétés d'un point électrique ou d'eau :** état, type, hauteur depuis le sol, prix de la création ou de la dépose (vide = à renseigner), « Même prix pour N autres … sans prix », Déposer ou Garder (vue Projet), Supprimer.
 
+**Propriétés d'un tracé :** état, type, longueur sur le plan, « Montées et descentes », longueur comptée, prix du mètre (vide = à renseigner), coût du tracé, « Même prix pour N autres tracés de ce type sans prix », Déposer ou Garder (vue Projet), Supprimer (aussi touche Suppr). Avec l'outil Sélection, un clic sur le trait sélectionne le tracé ; ses sommets se glissent, avec le même accrochage qu'au tracé.
+
 **Propriétés d'un objet :** nom, dimensions, rotation, hauteur de pose, prix, lien, « Je l'ai déjà ».
 
 **Catalogue :** recherche, catégories, ensembles, « Mes produits », « Ajouter depuis un lien ».
@@ -116,7 +119,7 @@ Ne jamais compter sur la couleur seule.
 
 **Importer une liste (CSV)** : sous le catalogue, avec un lien « Modèle à remplir » qui télécharge un fichier prêt pour Excel. Le fichier choisi ouvre un aperçu : nombre de produits à ajouter, produits déjà présents ignorés, lignes à corriger avec leur numéro et la raison, tableau des produits (dimensions, prix ou « à renseigner »). « Ajouter N produits » les range dans « Mes produits » en une seule opération ; « Annuler » ou Échap ne change rien. Un fichier sans les colonnes obligatoires est refusé par un message.
 
-**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Avec plusieurs niveaux, le titre nomme le niveau affiché, son total devient « Total du niveau », et une partie « Logement entier » donne le total de chaque niveau (un clic l'affiche) et le total du logement ; l'export CSV contient tous les niveaux. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
+**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Avec plusieurs niveaux, le titre nomme le niveau affiché, son total devient « Total du niveau », et une partie « Logement entier » donne le total de chaque niveau (un clic l'affiche) et le total du logement ; l'export CSV contient tous les niveaux. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Les tracés aussi, avec leur longueur totale (« Gaines électriques à créer · 6,70 m ») ; un clic sélectionne un de ces tracés. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
 
 ## Imprimer et capturer
 

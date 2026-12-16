@@ -11,6 +11,8 @@ import type { Project } from '../core/schema'
 import { ItemShape, OpeningShape, toPath } from './PlanView'
 import { FittingShape } from './FittingShape'
 import { fittingsOfView } from '../core/fittings'
+import { runsOfView } from '../core/runs'
+import { RunShape } from './RunShape'
 
 const MARGIN_MM = 600
 
@@ -77,6 +79,9 @@ export function PlanDrawing({ project, view, widthPx, ratio, className }: { proj
                     {formatArea(r.area)}
                   </text>
                 </g>
+              ))}
+              {runsOfView(project, view).map((r) => (
+                <RunShape key={r.id} run={r} px={px} unit={project.settings.displayUnit} plain />
               ))}
               {fittingsOfView(project, view).map((f) => (
                 <FittingShape key={f.id} fitting={f} px={px} plain />

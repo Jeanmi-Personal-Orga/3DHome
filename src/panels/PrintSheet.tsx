@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react'
 import { UNIT_LABELS, type Budget } from '../core/costs'
-import { formatArea, formatMoney } from '../core/format'
+import { formatArea, formatLength, formatMoney } from '../core/format'
 import { computeProjectBudget, levelViews, type LevelInfo } from '../core/levels'
 import { computeRooms } from '../core/rooms'
 import type { Project } from '../core/schema'
@@ -94,6 +94,8 @@ function PlanPage({ project, level, view }: { project: Project; level: LevelInfo
       <PlanDrawing project={project} view={view} widthPx={PAGE_WIDTH_PX} ratio={150 / 277} className="print-plan" />
       <footer className="print-foot">
         Carreaux de 1 m. Surfaces intérieures au sol.{view === 'project' ? ' Murs nouveaux en bleu ; murs démolis retirés.' : ''}
+        {project.runs.length > 0 &&
+          ` Tracés : G gaine électrique (tirets), A alimentation d’eau (trait plein), Ev évacuation (trait épais, tirets et points)${view === 'project' ? ' ; à créer en bleu, à déposer en rouge barré' : ''}.`}
         {project.fittings.length > 0 &&
           ` Points : cercle = électricité (P prise, PS prise spécialisée, I interrupteur, L point lumineux, R réseau), carré = eau (E arrivée, Év évacuation)${view === 'project' ? ' ; bleu = à créer, rouge barré = à déposer' : ''}.`}
       </footer>
@@ -164,6 +166,13 @@ function BudgetTable({ budget, totalLabel, testId }: { budget: Budget; totalLabe
               <td>{l.label}</td>
               <td>{l.quantity}</td>
               <td>{money(l.unitPrice)}</td>
+              <td>{money(l.amount)}</td>
+            </tr>
+          ) : l.kind === 'run' ? (
+            <tr key={l.key}>
+              <td>{l.label}</td>
+              <td>{formatLength(l.length, 'm')}</td>
+              <td>{l.unitPrice === null ? 'à renseigner' : `${formatMoney(l.unitPrice)} / m`}</td>
               <td>{money(l.amount)}</td>
             </tr>
           ) : null,

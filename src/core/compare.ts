@@ -63,7 +63,7 @@ export function compareProjects(projects: Project[]): Comparison {
       missingCount: b.missingCount,
     })
     for (const l of b.levels.flatMap((x) => x.budget.lines)) {
-      // Les points électriques et d'eau sont des travaux.
+      // Les points électriques et d'eau et les tracés sont des travaux.
       const kind = l.kind === 'furniture' ? 'furniture' : 'work'
       const label = l.kind === 'work' ? l.work.label : l.label
       const key = `${kind}:${norm(label)}`
@@ -72,7 +72,7 @@ export function compareProjects(projects: Project[]): Comparison {
         row = { key, kind, label, cells: projects.map((): CompareCell => ({ state: 'absent' })) }
         rows.set(key, row)
       }
-      const quantity = l.kind === 'work' ? `${qty(l.work.quantity)} ${UNIT_LABELS[l.work.unit]}` : qty(l.quantity)
+      const quantity = l.kind === 'work' ? `${qty(l.work.quantity)} ${UNIT_LABELS[l.work.unit]}` : l.kind === 'run' ? `${qty(l.quantity)} m` : qty(l.quantity)
       const prev = row.cells[i]!
       // Deux lignes du même nom dans une variante : additionnées ; un prix inconnu rend la case inconnue.
       if (l.amount === null || prev.state === 'missing') row.cells[i] = { state: 'missing', quantity }

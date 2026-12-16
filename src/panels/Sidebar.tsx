@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from 'react'
 import { CATALOG, ROOM_LABELS, SETS, type CatalogRoom } from '../core/catalog'
 import { FITTING_KIND_ORDER, FITTINGS } from '../core/fittings'
+import { RUN_KIND_ORDER, RUNS } from '../core/runs'
 import type { Project } from '../core/schema'
 import { useEditorStore, type Placing, type Tool } from '../store/editorStore'
 import { usePreference } from '../ui/usePreference'
@@ -33,6 +34,7 @@ const TOOL_HELP: Partial<Record<Tool, string>> = {
   demolish: 'Clique sur un mur pour le casser. Il reste en pointillés sur le plan et une ligne de travaux est ajoutée. Pour n’en casser qu’une partie, coupe-le d’abord.',
   measure: 'Clique deux points pour mesurer une distance. Rien n’est enregistré. Échap pour effacer.',
   calibrate: 'Mise à l’échelle : suis les étapes dans le panneau de droite.',
+  run: 'Clique point par point : le tracé s’accroche aux points électriques et d’eau, aux autres tracés et aux angles de 45°. Double-clic ou Entrée pour finir, Échap pour annuler, Alt : sans accrochage.',
   fitting: 'Clique près d’un mur : le point se pose sur sa face, du côté du clic. Un point lumineux se pose où tu cliques. En vue Projet, il est « à créer » et compte dans les travaux.',
   place: 'Clique sur le plan pour poser. Près d’un mur, l’objet se met dos au mur. Alt : sans accrochage. Échap : annuler.',
 }
@@ -89,7 +91,8 @@ export function Sidebar({ project }: { project: Project }) {
   const tool = useEditorStore((s) => s.tool)
   const placing = useEditorStore((s) => s.placing)
   const fittingKind = useEditorStore((s) => s.fittingKind)
-  const { setTool, startPlacing, setFittingKind } = useEditorStore.getState()
+  const runKind = useEditorStore((s) => s.runKind)
+  const { setTool, startPlacing, setFittingKind, setRunKind } = useEditorStore.getState()
   const levelCount = useProjectStore((s) => (s.doc ? s.doc.levels.length + 1 : 1))
   const [query, setQuery] = useState('')
   const q = fold(query.trim())
@@ -146,7 +149,18 @@ export function Sidebar({ project }: { project: Project }) {
             ))}
           </div>
         ))}
-        <p className="hint">Les prix se renseignent dans les propriétés de chaque point. Aucun prix n’est proposé par défaut.</p>
+        <div className="fold-list" role="group" aria-label="Tracés">
+          <p className="fold-sub">Tracés (au mètre)</p>
+          {RUN_KIND_ORDER.map((k) => (
+            <button key={k} type="button" className="btn tool" aria-pressed={tool === 'run' && runKind === k} onClick={() => setRunKind(k)} data-testid={`run-kind-${k}`}>
+              {RUNS[k].label}
+              <svg className="run-mark" width="30" height="10" viewBox="0 0 30 10" aria-hidden="true">
+                <line x1="1" y1="5" x2="29" y2="5" stroke="currentColor" strokeWidth={RUNS[k].width} strokeDasharray={RUNS[k].dash ?? undefined} />
+              </svg>
+            </button>
+          ))}
+        </div>
+        <p className="hint">Les prix se renseignent dans les propriétés de chaque point ou tracé. Aucun prix n’est proposé par défaut.</p>
       </Section>
 
       <Section id="catalog" title="Catalogue" level="main" initial>

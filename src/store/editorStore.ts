@@ -3,9 +3,9 @@ import { create } from 'zustand'
 import type { Vec } from '../core/geometry'
 import type { Band } from '../core/detect'
 import type { ViewKind } from '../core/rooms'
-import type { FittingKind, Product } from '../core/schema'
+import type { FittingKind, Product, RunKind } from '../core/schema'
 
-export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate' | 'place' | 'fitting'
+export type Tool = 'select' | 'wall' | 'door' | 'window' | 'split' | 'demolish' | 'measure' | 'calibrate' | 'place' | 'fitting' | 'run'
 
 /** Ce que l'outil Poser met sur le plan au prochain clic. */
 export type Placing = { kind: 'catalog'; key: string } | { kind: 'library'; product: Product } | { kind: 'set'; key: string } | { kind: 'product'; productId: string }
@@ -16,6 +16,7 @@ export type Selection =
   | { kind: 'room'; key: string; at: Vec }
   | { kind: 'item'; id: string }
   | { kind: 'fitting'; id: string }
+  | { kind: 'run'; id: string }
   | null
 
 
@@ -58,9 +59,15 @@ type EditorState = {
   placing: Placing | null
   /** Type posé par l'outil « Électricité et eau ». */
   fittingKind: FittingKind
+  /** Type tracé par l'outil Tracé (gaine, alimentation, évacuation). */
+  runKind: RunKind
+  /** Sommets du tracé en cours. Rien n'est enregistré avant la fin du tracé. */
+  runDraft: Vec[]
   message: { text: string; id: number } | null
   setTool: (t: Tool) => void
   setFittingKind: (k: FittingKind) => void
+  setRunKind: (k: RunKind) => void
+  setRunDraft: (pts: Vec[]) => void
   setLayout: (l: Layout) => void
   setWallMode: (m: 'manual' | 'auto') => void
   setProposals: (bands: Band[] | null) => void
@@ -104,10 +111,14 @@ export const useEditorStore = create<EditorState>((set) => ({
   proposalOpenings: true,
   placing: null,
   fittingKind: 'socket',
+  runKind: 'electric',
+  runDraft: [],
   message: null,
   setTool: (tool) =>
-    set({ tool, draftFrom: null, typed: '', measure: [], calibration: [], ...(tool === 'place' ? {} : { placing: null }), ...(tool === 'calibrate' ? { selection: null } : {}) }),
-  setFittingKind: (fittingKind) => set({ fittingKind, tool: 'fitting', draftFrom: null, typed: '', measure: [], calibration: [], placing: null }),
+    set({ tool, draftFrom: null, typed: '', measure: [], calibration: [], runDraft: [], ...(tool === 'place' ? {} : { placing: null }), ...(tool === 'calibrate' ? { selection: null } : {}) }),
+  setFittingKind: (fittingKind) => set({ fittingKind, tool: 'fitting', draftFrom: null, typed: '', measure: [], calibration: [], placing: null, runDraft: [] }),
+  setRunKind: (runKind) => set({ runKind, tool: 'run', draftFrom: null, typed: '', measure: [], calibration: [], placing: null, runDraft: [] }),
+  setRunDraft: (runDraft) => set({ runDraft }),
   startPlacing: (placing) =>
     set((s) => ({ tool: 'place', placing, draftFrom: null, typed: '', measure: [], calibration: [], selection: null, ...(s.view === 'project' ? {} : { view: 'project' as const }) })),
   select: (selection) => set({ selection, ...(selection ? { selectedProposal: null } : {}) }),
@@ -117,7 +128,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   selectProposal: (selectedProposal) => set({ selectedProposal, ...(selectedProposal !== null ? { selection: null } : {}) }),
   setLayout: (layout) => set({ layout }),
   // Changer d'état efface la sélection : un mur cassé ou ajouté n'existe pas dans l'autre vue.
-  setView: (view) => set({ view, selection: null, draftFrom: null, typed: '' }),
+  setView: (view) => set({ view, selection: null, draftFrom: null, typed: '', runDraft: [] }),
   setConfirmDemolish: (confirmDemolish) => set({ confirmDemolish }),
   setCamera: (camera) => set({ camera }),
   setHideNearWalls: (hideNearWalls) => set({ hideNearWalls }),
@@ -128,5 +139,5 @@ export const useEditorStore = create<EditorState>((set) => ({
   setCalibration: (calibration) => set({ calibration }),
   notify: (text) => set({ message: { text, id: ++messageId } }),
   clearMessage: () => set({ message: null }),
-  reset: () => set({ tool: 'select', view: 'existing', confirmDemolish: null, layout: '2d', camera: { kind: 'orbit' }, selection: null, draftFrom: null, typed: '', measure: [], calibration: [], placing: null, proposals: null, selectedProposal: null, message: null }),
+  reset: () => set({ tool: 'select', view: 'existing', confirmDemolish: null, layout: '2d', camera: { kind: 'orbit' }, selection: null, draftFrom: null, typed: '', measure: [], calibration: [], placing: null, proposals: null, selectedProposal: null, message: null, runDraft: [] }),
 }))

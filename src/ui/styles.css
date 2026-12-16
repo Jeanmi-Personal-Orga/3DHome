@@ -400,3 +400,7 @@ p { margin: 0; }
 .print-level-budget h2 { font-size: 14px; margin: 12px 0 4px; }
 .print-home-total { margin-top: 12px; }
 .compare-level { margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--text-3); }
+
+/* Tracés (étape 13) */
+.run-mark { margin-left: auto; flex: none; }
+.fold-sub { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--text-3); }

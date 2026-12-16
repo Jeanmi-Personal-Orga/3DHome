@@ -147,6 +147,16 @@ Ajout demandé le 16/12/2026. Le tracé automatique (étape 6) ne lit que les mu
 - [x] En semi-automatique, suivre un mur en biais de l'image donne un mur aligné sur son axe et l'épaisseur proposée à ± 1 cm
 - [x] Un trait fin en biais (meuble, cote, hachure) n'est pas pris pour un mur ; un plan sans mur en biais donne exactement les mêmes propositions qu'avant
 
+## Étape 13 : Circuits et canalisations
+
+Ajout demandé le 16/12/2026. Relier les points électriques et d'eau (étape 10) par des tracés : gaines électriques, tuyaux d'alimentation d'eau, tuyaux d'évacuation, avec leur longueur pour les chiffrer au mètre. Nouveau format de projet (version 4) avec migration.
+
+- [x] Un projet des versions 1 à 3 s'ouvre sans perte (migration vers la version 4), sans aucun tracé
+- [x] L'outil « Tracé » pose une gaine, une alimentation ou une évacuation point par point, accrochée aux points électriques et d'eau, aux sommets des autres tracés et aux angles de 45° ; double-clic ou Entrée termine, Échap annule
+- [x] Chaque tracé affiche sa longueur ; on peut y ajouter les montées et descentes dans les murs ; tracé en vue Projet, il est « à créer » ; un tracé existant se dépose en vue Projet ; « Supprimer » corrige une erreur
+- [x] Prix au mètre, inconnu par défaut ; le budget regroupe les tracés par type, statut et prix avec leur longueur totale, arrondie au centime ; un prix inconnu rend le total provisoire
+- [x] Chaque type a son trait sur le plan (jamais la couleur seule), repris à l'impression avec une légende ; l'export CSV, les variantes et les niveaux comptent les tracés
+
 ## Idées pour plus tard
 
-Import de modèles GLB personnels, tracé des circuits et des canalisations, détection automatique des noms de pièces.
+Import de modèles GLB personnels, tracés en 3D, détection automatique des noms de pièces.

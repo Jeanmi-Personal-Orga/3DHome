@@ -7,7 +7,7 @@
 - 3D (three.js) : `X = x / 1000`, `Z = y / 1000`, `Y` = hauteur en mètres. Une rotation du plan de `r` degrés devient `-r` autour de Y.
 - Identifiants : chaînes uniques, stables.
 
-## Schéma (version 3)
+## Schéma (version 4)
 
 À écrire avec zod dans `src/core/schema.ts` ; les types TypeScript en sont déduits.
 
@@ -37,6 +37,7 @@ type Project = {
   items: Item[]
   works: Work[]
   fittings: Fitting[]           // version 2
+  runs: Run[]                   // version 4 : gaines et tuyaux
   mainLevel: { name: string; elevation: number }  // version 3 : le plan ci-dessus est celui du niveau principal
   levels: Level[]               // version 3 : les autres niveaux
 }
@@ -48,7 +49,7 @@ type Level = {
   elevation: number             // mm, hauteur de son sol par rapport à celui du niveau principal ; négative pour un sous-sol
   background: Project['background']
   nodes: Node[]; walls: Wall[]; openings: Opening[]; roomLabels: RoomLabel[]
-  items: Item[]; works: Work[]; fittings: Fitting[]
+  items: Item[]; works: Work[]; fittings: Fitting[]; runs: Run[]
 }
 
 type Wall = {
@@ -120,6 +121,15 @@ type Fitting = {               // point électrique ou d'eau (version 2)
   status: 'existing' | 'new' | 'removed'
   price: number | null         // centimes TTC du travail (création ou dépose) ; null : à renseigner
 }
+
+type Run = {                   // tracé : gaine ou tuyau (version 4)
+  id: string                   // « c1 », « c2 »…
+  kind: 'electric' | 'water-supply' | 'drain'
+  points: { x: number; y: number }[]  // sommets sur le plan, au moins deux, en mm
+  extra: number                // mm ajoutés à la longueur du plan : montées et descentes dans les murs
+  status: 'existing' | 'new' | 'removed'
+  unitPrice: number | null     // centimes TTC du mètre de travail (création ou dépose) ; null : à renseigner
+}
 ```
 
 Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Supprimer un objet garde sa fiche dans « Mes produits », sauf si c'est une simple copie d'une entrée du catalogue (sans prix, lien, marque ni image) que plus aucun objet n'utilise. Les fichiers sont validés à l'ouverture ; un fichier invalide donne un message clair et n'est jamais écrasé.
@@ -132,8 +142,9 @@ Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait pass
 |---|---|---|
 | 1 | 2 | Ajout de `fittings`, vide |
 | 2 | 3 | Le plan devient le niveau principal : ajout de `mainLevel` (« Niveau principal », hauteur 0) et de `levels`, vide |
+| 3 | 4 | Ajout de `runs`, vide, à la racine et dans chaque niveau |
 
-`fixtures/appartement-test-v1.json` et `fixtures/appartement-test-v2.json` gardent l'appartement de test aux formats 1 et 2 pour vérifier les migrations.
+`fixtures/appartement-test-v1.json`, `-v2.json` et `-v3.json` gardent l'appartement de test aux formats 1, 2 et 3 pour vérifier les migrations.
 
 ### Niveaux
 
@@ -210,11 +221,26 @@ Extruder le contour et percer les ouvertures. Le plus simple : découper chaque 
 - Les jonctions de trois murs ou plus sont comblées par un bloc à la hauteur du plus haut mur du nœud.
 - Une fenêtre reçoit une vitre sur l'axe du mur ; une porte ou un passage reste un vide.
 
+### Tracés (gaines et tuyaux)
+
+| Type | Libellé | Repère | Trait sur le plan |
+|---|---|---|---|
+| `electric` | Gaine électrique | G | tirets fins |
+| `water-supply` | Alimentation d'eau | A | trait plein |
+| `drain` | Évacuation (tuyau) | Ev | trait épais, tirets et points |
+
+Le type se lit sans la couleur : trait propre et repère écrit avec la longueur (« G 4,40 m »). Couleur selon le statut, comme les murs et les points.
+
+- **Tracé.** Point par point. Chaque sommet s'accroche, dans cet ordre, à un point électrique ou d'eau affiché, puis au sommet d'un autre tracé (à la distance d'accrochage de l'écran), sinon à une direction multiple de 45° depuis le sommet précédent (à 7° près, le point est projeté sur cette direction), sinon il reste où l'on clique. Alt : sans accrochage. Les sommets sont arrondis au mm ; deux sommets consécutifs confondus n'en font qu'un ; un tracé a au moins deux sommets distincts.
+- **Longueur.** `runLength = arrondi(somme des segments + extra)`, en mm. Le tracé est à plat sur le plan : les montées et descentes dans les murs (vers une prise, un interrupteur, le plafond) se saisissent dans `extra`.
+- **Statut, vues, prix.** Comme les points : `new` en vue Projet, `existing` en vue Existant, `removed` après « Déposer » ; « Garder » oublie le prix de dépose. Un tracé existant ne coûte rien. « Même prix pour les autres » recopie le prix au mètre sur les tracés du même type et du même statut encore sans prix.
+
 ## Coûts
 
 ```
 mobilier = somme des prix des objets non possédés
 travaux  = somme de arrondi(quantity × unitPrice) + somme des prix des points à créer ou à déposer
+         + somme, par groupe de tracés, de arrondi(longueur totale en mm × prix du mètre / 1000)
 total    = mobilier + travaux
 ```
 
@@ -223,6 +249,7 @@ total    = mobilier + travaux
 - `computeBudget(project)` renvoie `{ furniture, works, total, missingCount, lines }`.
 - Mobilier : une ligne par produit, avec le nombre de ses objets non possédés. `missingCount` compte les **lignes** sans prix : un produit sans prix posé deux fois est un seul prix à renseigner.
 - Points électriques et d'eau : des lignes de travaux, une par type, statut et prix (« Prises à créer × 3 »). Une ligne sans prix compte pour un prix à renseigner.
+- Tracés : des lignes de travaux, une par type, statut et prix au mètre, avec la longueur totale (« Gaines électriques à créer · 6,70 m »). Le montant est arrondi au centime une fois par ligne : 4 333 mm à 12,50 €/m = 54,1625 € → 54,16 €. Dans le CSV, la quantité est en mètres, unité « m ».
 - Export CSV pour Excel en français : UTF-8 avec BOM, séparateur `;`, virgule décimale sans séparateur de milliers, fins de ligne CRLF. Colonnes : Catégorie, Libellé, Quantité, Unité, Prix unitaire (€), Montant (€), Remarque ; puis les deux sous-totaux et le total.
 - **Plusieurs niveaux.** Chaque niveau a son budget (`computeBudget` de sa vue) ; `computeProjectBudget(project)` renvoie ces budgets et leurs sommes (mobilier, travaux, total, `missingCount`). Un produit posé sur deux niveaux compte sur chacun. La barre d'état, l'impression, les variantes et l'export CSV comptent tous les niveaux. Avec un seul niveau, le CSV est celui décrit ci-dessus ; avec plusieurs, une colonne « Niveau » s'ajoute en tête, suivie d'un sous-total par niveau avant les sous-totaux et le total du logement.
 

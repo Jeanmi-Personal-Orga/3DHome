@@ -5,7 +5,7 @@ const mm = z.number().int()
 const cents = z.number().int()
 const id = z.string().min(1)
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export const nodeSchema = z.object({ id, x: mm, y: mm })
 
@@ -91,6 +91,21 @@ export const fittingSchema = z.object({
   price: cents.nonnegative().nullable(),
 })
 
+/** Tracé (version 4) : gaine électrique, tuyau d'alimentation d'eau ou d'évacuation, en ligne brisée sur le plan. */
+export const RUN_KINDS = ['electric', 'water-supply', 'drain'] as const
+
+export const runSchema = z.object({
+  id,
+  kind: z.enum(RUN_KINDS),
+  /** Sommets sur le plan, au moins deux. */
+  points: z.array(z.object({ x: mm, y: mm })).min(2),
+  /** Longueur ajoutée à celle du plan : montées et descentes dans les murs, en mm. */
+  extra: mm.nonnegative(),
+  status: z.enum(['existing', 'new', 'removed']),
+  /** Prix du mètre de travail (création ou dépose), en centimes TTC ; `null` : à renseigner. */
+  unitPrice: cents.nonnegative().nullable(),
+})
+
 export const backgroundSchema = z.object({
   imageId: id,
   mmPerPixel: z.number().positive(),
@@ -117,6 +132,7 @@ export const levelSchema = z.object({
   items: z.array(itemSchema),
   works: z.array(workSchema),
   fittings: z.array(fittingSchema),
+  runs: z.array(runSchema),
 })
 
 export const projectSchema = z
@@ -139,6 +155,7 @@ export const projectSchema = z
     items: z.array(itemSchema),
     works: z.array(workSchema),
     fittings: z.array(fittingSchema),
+    runs: z.array(runSchema),
     /** Le plan décrit à la racine est celui du niveau principal (version 3). */
     mainLevel: z.object({ name: z.string(), elevation: mm }),
     levels: z.array(levelSchema),
@@ -166,6 +183,7 @@ export const projectSchema = z
       dup(plan.items, `Objets${where}`)
       dup(plan.works, `Travaux${where}`)
       dup(plan.fittings, `Points électriques et d’eau${where}`)
+      dup(plan.runs, `Tracés${where}`)
       for (const w of plan.walls) {
         if (!nodeIds.has(w.a) || !nodeIds.has(w.b)) ctx.addIssue({ code: 'custom', message: `Le mur « ${w.id} »${where} relie un nœud inconnu` })
       }
@@ -188,6 +206,8 @@ export type Item = z.infer<typeof itemSchema>
 export type Work = z.infer<typeof workSchema>
 export type Fitting = z.infer<typeof fittingSchema>
 export type FittingKind = Fitting['kind']
+export type Run = z.infer<typeof runSchema>
+export type RunKind = Run['kind']
 export type WallStatus = Wall['status']
 export type WallStructure = Wall['structure']
 
@@ -211,6 +231,13 @@ const MIGRATIONS: Record<number, (p: Record<string, unknown>) => Record<string, 
   1: (p) => ({ ...p, schemaVersion: 2, fittings: [] }),
   // 2 → 3 : plusieurs niveaux ; le plan existant devient le niveau principal, à la hauteur 0.
   2: (p) => ({ ...p, schemaVersion: 3, mainLevel: { name: MAIN_LEVEL_NAME, elevation: 0 }, levels: [] }),
+  // 3 → 4 : tracés (gaines et tuyaux), aucun au départ, sur chaque niveau.
+  3: (p) => ({
+    ...p,
+    schemaVersion: 4,
+    runs: [],
+    levels: Array.isArray(p.levels) ? p.levels.map((l: unknown) => (typeof l === 'object' && l !== null ? { ...l, runs: [] } : l)) : p.levels,
+  }),
 }
 
 /** Fait passer un projet lu d'une version antérieure à la version actuelle ; le reste est laissé tel quel. */
@@ -249,6 +276,7 @@ export function createEmptyProject(id: string, name: string, now: string): Proje
     items: [],
     works: [],
     fittings: [],
+    runs: [],
     mainLevel: { name: MAIN_LEVEL_NAME, elevation: 0 },
     levels: [],
   }

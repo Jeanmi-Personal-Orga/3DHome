@@ -21,6 +21,8 @@ import { autoTracing } from '../panels/WallTracing'
 import { useChoicePreference, usePreference } from '../ui/usePreference'
 import { addFitting, fittingsOfView, moveFitting, placeOnWall } from '../core/fittings'
 import { FittingShape } from './FittingShape'
+import { RunShape } from './RunShape'
+import { addRun, moveRunPoint, runsOfView, snapRunPoint } from '../core/runs'
 import { DEFAULT_GRID_STEP, GRID_LABELS, GRID_STEPS, gridLines } from './grid'
 import { levelBelow, levelView } from '../core/levels'
 
@@ -60,6 +62,7 @@ type Drag =
   | { kind: 'background'; from: Vec; start: Vec; end: () => void }
   | { kind: 'item'; id: string; grab: Vec; end: () => void }
   | { kind: 'fitting'; id: string; grab: Vec; end: () => void }
+  | { kind: 'runPoint'; id: string; index: number; end: () => void }
 
 export function PlanView() {
   const project = useProjectStore((s) => s.project)!
@@ -69,6 +72,8 @@ export function PlanView() {
   const fittingKind = useEditorStore((s) => s.fittingKind)
   const selection = useEditorStore((s) => s.selection)
   const draftFrom = useEditorStore((s) => s.draftFrom)
+  const runKind = useEditorStore((s) => s.runKind)
+  const runDraft = useEditorStore((s) => s.runDraft)
   const typed = useEditorStore((s) => s.typed)
   const measure = useEditorStore((s) => s.measure)
   const calibration = useEditorStore((s) => s.calibration)
@@ -242,6 +247,21 @@ export function PlanView() {
     [draftFrom, apply, setDraft, notify, project],
   )
 
+  // Outil Tracé : sommet visé (accroché), fin du tracé.
+  const runSnap = useMemo(() => {
+    if (tool !== 'run' || !cursor) return null
+    return snapRunPoint(project, viewKind, cursor, runDraft.at(-1) ?? null, tolerance, alt)
+  }, [tool, cursor, project, viewKind, runDraft, tolerance, alt])
+  const finishRun = useCallback(() => {
+    const st = useEditorStore.getState()
+    const pts = st.runDraft
+    st.setRunDraft([])
+    if (pts.length < 2) return
+    const r = apply((p) => addRun(p, st.runKind, pts, st.view))
+    if (!r.ok) return notify(r.reason)
+    select({ kind: 'run', id: r.value.runId })
+  }, [apply, notify, select])
+
   // Clavier propre au plan : longueur tapée, Entrée, Échap, espace (déplacer la vue), Alt.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -253,6 +273,11 @@ export function PlanView() {
         return
       }
       const st = useEditorStore.getState()
+      if (st.tool === 'run' && st.runDraft.length && e.key === 'Enter') {
+        finishRun()
+        e.preventDefault()
+        return
+      }
       if (st.tool === 'wall' && st.draftFrom) {
         if (/^[0-9.,]$/.test(e.key) && !e.ctrlKey && !e.metaKey) {
           setTyped(st.typed + e.key)
@@ -274,6 +299,7 @@ export function PlanView() {
         if (st.tool === 'place') st.setTool('select')
         else if (st.typed) setTyped('')
         else if (st.draftFrom) setDraft(null)
+        else if (st.runDraft.length) st.setRunDraft([])
         else if (st.measure.length) setMeasure([])
         else if (st.calibration.length) setCalibration([])
         else if (st.selectedProposal !== null) st.selectProposal(null)
@@ -290,7 +316,7 @@ export function PlanView() {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [target, commitPoint, setTyped, setDraft, select, setMeasure, setCalibration])
+  }, [target, commitPoint, setTyped, setDraft, select, setMeasure, setCalibration, finishRun])
 
   // Molette : zoom autour du curseur (écouteur non passif pour bloquer le défilement de la page).
   useEffect(() => {
@@ -383,6 +409,15 @@ export function PlanView() {
         else select({ kind: 'opening', id: r.value.openingId })
         return
       }
+      case 'run': {
+        const st = useEditorStore.getState()
+        const last = st.runDraft.at(-1) ?? null
+        const s = snapRunPoint(project, viewKind, pt, last, tolerance, e.altKey)
+        // Second clic d'un double-clic, au même endroit : rien à ajouter.
+        if (last && dist(last, s.point) < 1) return
+        st.setRunDraft([...st.runDraft, s.point])
+        return
+      }
       case 'fitting': {
         const r = apply((p) => addFitting(p, fittingKind, pt, viewKind))
         if (!r.ok) return notify(r.reason)
@@ -418,6 +453,14 @@ export function PlanView() {
           capture()
           return
         }
+        const runId = attr(e, 'data-run-id')
+        const runPoint = attr(e, 'data-run-point')
+        if (runId && runPoint !== null) {
+          dragRef.current = { kind: 'runPoint', id: runId, index: Number(runPoint), end: history.beginGesture().end }
+          capture()
+          return
+        }
+        if (runId) return select({ kind: 'run', id: runId })
         const fittingId = attr(e, 'data-fitting-id')
         if (fittingId) {
           const f = project.fittings.find((x) => x.id === fittingId)!
@@ -465,6 +508,11 @@ export function PlanView() {
       apply((p) => moveNode(p, d.nodeId, s.point))
     } else if (d.kind === 'item') {
       apply((p) => moveItem(p, d.id, sub(pt, d.grab), { tolerance: placeTolerance, disabled: e.altKey }))
+    } else if (d.kind === 'runPoint') {
+      // Le sommet s'accroche comme pendant le tracé (points, autres sommets) ; Alt : sans accrochage.
+      const others = { ...project, runs: project.runs.filter((r) => r.id !== d.id) }
+      const s = snapRunPoint(others, viewKind, pt, null, tolerance, e.altKey)
+      apply((p) => moveRunPoint(p, d.id, d.index, s.point))
     } else if (d.kind === 'fitting') {
       // Alt : sans accrochage au mur (comme pour les meubles).
       apply((p) => moveFitting(p, d.id, sub(pt, d.grab), viewKind, e.altKey))
@@ -494,6 +542,7 @@ export function PlanView() {
 
   const onDoubleClick = () => {
     if (tool === 'wall') setDraft(null)
+    if (tool === 'run') finishRun()
   }
 
   const zoomBy = (k: number) =>
@@ -512,6 +561,7 @@ export function PlanView() {
 
   // Aperçu de l'ouverture sous le curseur, pour les outils Porte et Fenêtre.
   const fittings = useMemo(() => fittingsOfView(project, viewKind), [project, viewKind])
+  const runs = useMemo(() => runsOfView(project, viewKind), [project, viewKind])
   const fittingGhost = useMemo(() => {
     if (tool !== 'fitting' || !cursor) return null
     const { point } = placeOnWall(project, viewKind, fittingKind, cursor)
@@ -766,6 +816,28 @@ export function PlanView() {
                 </Label>
               </g>
             ))}
+          </g>
+
+          {/* Tracés (gaines, tuyaux), sous les points qu'ils relient */}
+          <g pointerEvents={tool === 'select' ? 'auto' : 'none'}>
+            {runs.map((r) => (
+              <RunShape key={r.id} run={r} px={px} unit={unit} selected={selection?.kind === 'run' && selection.id === r.id} />
+            ))}
+            {tool === 'run' && (runDraft.length > 0 || runSnap) && (
+              <g opacity={0.75} pointerEvents="none" data-testid="run-draft">
+                {runDraft.length + (runSnap ? 1 : 0) >= 2 && (
+                  <RunShape
+                    run={{ kind: runKind, points: runSnap ? [...runDraft, runSnap.point] : runDraft, status: viewKind === 'project' ? 'new' : 'existing', extra: 0 }}
+                    px={px}
+                    unit={unit}
+                    plain
+                  />
+                )}
+                {runSnap && runSnap.kind !== 'free' && (
+                  <circle cx={runSnap.point.x} cy={runSnap.point.y} r={px(6)} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+                )}
+              </g>
+            )}
           </g>
 
           {/* Points électriques et d'eau (les deux vues ; les déposés restent barrés dans la vue Projet), au-dessus des noms de pièces */}

@@ -15,7 +15,7 @@ export const FLOOR_THICKNESS = 200
 
 export type LevelInfo = { id: string; name: string; elevation: number }
 
-type Plan = Pick<Level, 'background' | 'nodes' | 'walls' | 'openings' | 'roomLabels' | 'items' | 'works' | 'fittings'>
+type Plan = Pick<Level, 'background' | 'nodes' | 'walls' | 'openings' | 'roomLabels' | 'items' | 'works' | 'fittings' | 'runs'>
 
 const planOf = (p: Plan): Plan => ({
   background: p.background,
@@ -26,9 +26,10 @@ const planOf = (p: Plan): Plan => ({
   items: p.items,
   works: p.works,
   fittings: p.fittings,
+  runs: p.runs,
 })
 
-const emptyPlan = (): Plan => ({ background: null, nodes: [], walls: [], openings: [], roomLabels: [], items: [], works: [], fittings: [] })
+const emptyPlan = (): Plan => ({ background: null, nodes: [], walls: [], openings: [], roomLabels: [], items: [], works: [], fittings: [], runs: [] })
 
 /** Tous les niveaux, du plus bas au plus haut. */
 export function levelList(p: Project): LevelInfo[] {
@@ -110,10 +111,10 @@ export function updateLevel(p: Project, levelId: string, patch: LevelPatch): Res
   return { ok: true, project: { ...p, levels: p.levels.map((l) => (l.id === levelId ? { ...l, name, elevation } : l)) }, value: null }
 }
 
-/** Un niveau est vide s'il n'a ni mur, ni pièce nommée, ni meuble, ni point, ni travaux, ni image de fond. */
+/** Un niveau est vide s'il n'a ni mur, ni pièce nommée, ni meuble, ni point, ni tracé, ni travaux, ni image de fond. */
 export function isLevelEmpty(p: Project, levelId: string): boolean {
   const v = levelView(p, levelId)
-  return !v.background && v.nodes.length + v.walls.length + v.roomLabels.length + v.items.length + v.works.length + v.fittings.length === 0
+  return !v.background && v.nodes.length + v.walls.length + v.roomLabels.length + v.items.length + v.works.length + v.fittings.length + v.runs.length === 0
 }
 
 /** Supprime un niveau et tout son contenu (annulable). Le niveau principal ne se supprime pas. */
@@ -171,6 +172,7 @@ export function projectBudgetCsv(p: Project, b: ProjectBudget = computeProjectBu
     for (const l of budget.lines) {
       if (l.kind === 'work') rows.push([level.name, 'Travaux', l.work.label, qty(l.work.quantity), UNIT_LABELS[l.work.unit], euros(l.work.unitPrice), euros(l.amount), missing(l.amount)])
       if (l.kind === 'fitting') rows.push([level.name, 'Travaux', l.label, qty(l.quantity), 'unité', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
+      if (l.kind === 'run') rows.push([level.name, 'Travaux', l.label, qty(l.quantity), 'm', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
     }
   }
   rows.push([])

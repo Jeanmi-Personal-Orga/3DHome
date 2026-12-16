@@ -1,9 +1,10 @@
 /** Budget (docs/SPEC.md § 6, docs/INTERFACE.md « Panneaux ») : tout est recalculé depuis le projet. */
 import { useEffect, useState } from 'react'
 import type { FittingLine } from '../core/fittings'
+import type { RunLine } from '../core/runs'
 import { addWork, computeBudget, deleteWork, updateWork, UNIT_LABELS, type BudgetLine, type WorkLine } from '../core/costs'
 import { computeProjectBudget, projectBudgetCsv } from '../core/levels'
-import { formatMoney, moneyToInput, parseMoney } from '../core/format'
+import { formatLength, formatMoney, moneyToInput, parseMoney } from '../core/format'
 import type { Project, Work } from '../core/schema'
 import { isPriceStale } from '../core/productImport'
 import { useEditorStore } from '../store/editorStore'
@@ -27,6 +28,7 @@ export function BudgetPanel({ project, doc }: { project: Project; doc: Project }
   const furniture = missingFirst(budget.lines.filter((l) => l.kind === 'furniture'))
   const works = missingFirst(budget.lines.filter((l): l is WorkLine => l.kind === 'work'))
   const fittings = missingFirst(budget.lines.filter((l): l is FittingLine => l.kind === 'fitting'))
+  const runs = missingFirst(budget.lines.filter((l): l is RunLine => l.kind === 'run'))
   const { notify } = useEditorStore.getState()
 
   const exportCsv = () => {
@@ -112,6 +114,30 @@ export function BudgetPanel({ project, doc }: { project: Project; doc: Project }
                   {l.label}
                 </button>
                 {l.quantity > 1 && <span className="qty"> × {l.quantity}</span>}
+              </span>
+              <span className="amount">{l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {runs.length > 0 && (
+        <ul className="budget-lines" data-testid="budget-runs">
+          {runs.map((l) => (
+            <li key={l.key} className={l.amount === null ? 'missing' : undefined}>
+              <span>
+                <button
+                  type="button"
+                  className="line-link"
+                  title="Voir le tracé sur le plan ; le prix au mètre se renseigne dans ses propriétés"
+                  onClick={() => {
+                    const st = useEditorStore.getState()
+                    if (st.view !== 'project') st.setView('project')
+                    st.select({ kind: 'run', id: l.runIds[0]! })
+                  }}
+                >
+                  {l.label}
+                </button>
+                <span className="qty"> · {formatLength(l.length, 'm')}</span>
               </span>
               <span className="amount">{l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}</span>
             </li>
