@@ -1,0 +1,10 @@
+.git
+node_modules
+data
+dist
+dist-server
+test-results
+playwright-report
+*.zip
+*.tsbuildinfo
+exemple

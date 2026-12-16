@@ -1,0 +1,12 @@
+services:
+  mon-plan-3d:
+    build: .
+    image: mon-plan-3d
+    container_name: mon-plan-3d
+    # Règle 7 : publié uniquement sur cet ordinateur, jamais sur le réseau.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Les projets restent dans le dossier data/ du projet (« :Z » : autorisation SELinux, utile sur Fedora).
+    volumes:
+      - ./data:/app/data:Z
+    restart: unless-stopped
