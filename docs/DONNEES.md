@@ -259,6 +259,19 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 - Sauvegarde automatique une seconde après la dernière modification. Afficher « Enregistré » seulement après la réponse du serveur.
 - Versions précédentes dans `data/projects/.versions/<id>/<date>.json`. Restaurer une version la remet en place : le fichier actuel, s'il est lisible, devient une version précédente ; s'il est abîmé, il est gardé sous `<date>.abime` (jamais supprimé). Seule une version lisible, du même projet, peut être restaurée.
 
+## Lecture des murs sur l'image
+
+Calcul local, dans le navigateur (`src/core/detect.ts`), en pixels de l'image puis converti en mm selon sa mise à l'échelle :
+
+1. pixels sombres ; épaisseur des murs = longueur de traversée sombre la plus fréquente (au moins 3 px) ;
+2. ouverture morphologique : les traits plus fins qu'un quart d'épaisseur (meubles, textes, arcs, cotes) disparaissent ;
+3. murs droits : bandes horizontales et verticales, réunies par-dessus les interruptions ; une bande dont les deux bouts glissent dans le même sens d'une ligne à l'autre est un mur en biais, laissée à l'étape 4 ;
+4. murs en biais : le masque épais, moins les bandes droites, en morceaux connexes. Un morceau allongé, de l'épaisseur d'un mur, à au moins 8° des axes, donne une ligne ; son axe est la droite qui passe au milieu des tranches pleines (les bouts coupés en biseau sont ignorés), recalculée avec les morceaux posés sur elle. Épaisseur : nombre moyen de pixels par tranche de 4 px, sur les tranches pleines ;
+5. les interruptions d'au moins deux épaisseurs sont des ouvertures (porte si un arc part d'un bord, fenêtre si des traits fins la traversent, passage sinon), sur les murs droits comme en biais ;
+6. chaque extrémité est raccordée à l'intersection des axes du mur qu'elle touche (tolérance plus large quand un des deux est en biais : il s'arrête plus loin de l'axe rejoint).
+
+Une bande est décrite dans son repère : `h` (le long = x), `v` (le long = y) ou `d` avec un `angle`. Un plan sans mur en biais donne exactement les mêmes propositions qu'avant l'étape 12.
+
 ## Export d'un projet
 
 Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) y sont ; il manque une image : l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`).

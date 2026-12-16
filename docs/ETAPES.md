@@ -138,6 +138,15 @@ Ajout demandé le 16/12/2026. Décrire un logement sur plusieurs niveaux (étage
 - [x] En 3D, les niveaux sont empilés à leur hauteur ; ceux au-dessus du niveau affiché sont masqués par défaut
 - [x] Le budget montre le niveau affiché, le sous-total de chaque niveau et le total du logement ; la barre d'état, l'export CSV, l'impression et les variantes comptent tous les niveaux
 
+## Étape 12 : Murs en biais sur l'image
+
+Ajout demandé le 16/12/2026. Le tracé automatique (étape 6) ne lit que les murs horizontaux et verticaux de l'image ; il lit désormais aussi les murs en biais (pan coupé, angle ouvert, mur oblique). Le tracé à la main acceptait déjà toutes les directions. Le format des projets ne change pas.
+
+- [x] « Détecter les murs » propose aussi les murs en biais (entre 10° et 80° environ), raccordés aux murs voisins par des nœuds communs ; les pièces se ferment et leurs surfaces sont justes à 1 % près
+- [x] Portes, fenêtres et passages sont aussi lus sur un mur en biais, avec le sens d'ouverture des portes
+- [x] En semi-automatique, suivre un mur en biais de l'image donne un mur aligné sur son axe et l'épaisseur proposée à ± 1 cm
+- [x] Un trait fin en biais (meuble, cote, hachure) n'est pas pris pour un mur ; un plan sans mur en biais donne exactement les mêmes propositions qu'avant
+
 ## Idées pour plus tard
 
-Import de modèles GLB personnels, tracé des circuits et des canalisations, détection automatique des noms de pièces et des murs en biais.
+Import de modèles GLB personnels, tracé des circuits et des canalisations, détection automatique des noms de pièces.
