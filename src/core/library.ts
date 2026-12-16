@@ -7,11 +7,11 @@ import { z } from 'zod'
 import { normAngle, snapItem } from './furniture'
 import { catalogEntry } from './catalog'
 import { nextId } from './ids'
-import { productSchema, type Item, type Product, type Project } from './schema'
+import { productSchema, withoutModel, type Item, type Product, type Project } from './schema'
 import type { Vec } from './geometry'
 import type { Result } from './walls'
 
-export const LIBRARY_VERSION = 1
+export const LIBRARY_VERSION = 2
 
 export const librarySchema = z
   .object({
@@ -31,8 +31,15 @@ export type ProductFields = Omit<Product, 'id'>
 
 export const emptyLibrary = (): Library => ({ version: LIBRARY_VERSION, products: [] })
 
+/** Version 1 → 2 : chaque fiche reçoit `modelId: null` (modèle 3D personnel). */
+export function migrateLibrary(data: unknown): unknown {
+  if (typeof data !== 'object' || data === null) return data
+  const l = data as { version?: unknown; products?: unknown }
+  return l.version === 1 ? { ...l, version: 2, products: withoutModel(l.products) } : data
+}
+
 export function parseLibrary(data: unknown): { ok: true; library: Library } | { ok: false; errors: string[] } {
-  const r = librarySchema.safeParse(data)
+  const r = librarySchema.safeParse(migrateLibrary(data))
   return r.success ? { ok: true, library: r.data } : { ok: false, errors: r.error.issues.map((i) => `${i.path.join('.') || 'bibliothèque'} : ${i.message}`) }
 }
 
@@ -41,8 +48,8 @@ export const sameProduct = (a: ProductFields, b: ProductFields) =>
   a.name === b.name && a.width === b.width && a.depth === b.depth && a.height === b.height && a.url === b.url
 
 function fields(pr: Product | ProductFields): ProductFields {
-  const { name, category, width, depth, height, price, priceDate, url, imageId, brand, color } = pr
-  return { name, category, width, depth, height, price, priceDate, url, imageId, brand, color }
+  const { name, category, width, depth, height, price, priceDate, url, imageId, brand, color, modelId } = pr
+  return { name, category, width, depth, height, price, priceDate, url, imageId, brand, color, modelId }
 }
 
 /** Ajoute des fiches à la bibliothèque, sauf celles qui y sont déjà. */

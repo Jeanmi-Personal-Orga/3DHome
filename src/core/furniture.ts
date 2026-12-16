@@ -93,7 +93,7 @@ export function snapItem(p: Project, pt: Vec, size: { width: number; depth: numb
 
 /** Fiche identique à l'entrée du catalogue, sans prix, lien ni marque : elle se recrée à l'identique. */
 const isCatalogCopy = (x: Product, c: CatalogEntry) =>
-  x.category === c.category && x.name === c.name && x.url === null && x.brand === null && x.imageId === null && x.width === c.width && x.depth === c.depth && x.height === c.height && x.price === null
+  x.category === c.category && x.name === c.name && x.url === null && x.brand === null && x.imageId === null && x.modelId === null && x.width === c.width && x.depth === c.depth && x.height === c.height && x.price === null
 
 /** Fiche générique d'une entrée du catalogue, réutilisée si elle existe déjà telle quelle dans le projet. */
 function genericProduct(p: Project, c: CatalogEntry): { project: Project; product: Product } {
@@ -112,6 +112,7 @@ function genericProduct(p: Project, c: CatalogEntry): { project: Project; produc
     imageId: null,
     brand: null,
     color: c.color,
+    modelId: null,
   }
   return { project: { ...p, products: [...p.products, product] }, product }
 }
@@ -239,7 +240,7 @@ export function resizeItem(p: Project, itemId: string, size: Partial<Pick<Produc
   return ok({ ...p, products: [...p.products, copy], items: p.items.map((x) => (x.id === itemId ? { ...x, productId: copy.id } : x)) }, { productId: copy.id })
 }
 
-export type ProductPatch = Partial<Pick<Product, 'name' | 'price' | 'url' | 'color'>>
+export type ProductPatch = Partial<Pick<Product, 'name' | 'price' | 'url' | 'color' | 'modelId'>>
 
 /** Modifie la fiche d'un objet : nom, prix (daté du jour), lien, couleur. Elle vaut pour tous les objets qui la partagent. */
 export function updateProduct(p: Project, productId: string, patch: ProductPatch, today: string): Result<null> {

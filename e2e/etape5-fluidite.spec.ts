@@ -17,7 +17,7 @@ function bigProject(id: string) {
   const kinds = ['double-bed', 'sofa', 'table', 'bookcase', 'fridge', 'armchair', 'desk', 'plant']
   kinds.forEach((category, k) => {
     const c = CATALOG.find((x) => x.category === category)!
-    p.products.push({ id: `p${k}`, name: c.name, category, width: c.width, depth: c.depth, height: c.height, price: null, priceDate: null, url: null, imageId: null, brand: null, color: c.color })
+    p.products.push({ id: `p${k}`, name: c.name, category, width: c.width, depth: c.depth, height: c.height, price: null, priceDate: null, url: null, imageId: null, brand: null, color: c.color, modelId: null })
   })
   let n = 0
   for (let i = 0; i < N; i++)

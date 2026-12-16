@@ -105,7 +105,9 @@ Ne jamais compter sur la couleur seule.
 
 **Tracés en 3D :** tubes orange (gaine, sous le plafond), bleus (alimentation) et gris plus épais (évacuation, au ras du sol), avec une verticale vers chaque point relié ; un clic sélectionne le tracé. La case « Afficher les gaines et tuyaux », présente dès qu'un tracé existe, les masque ; c'est une préférence d'affichage gardée par le navigateur.
 
-**Propriétés d'un objet :** nom, dimensions, rotation, hauteur de pose, prix, lien, « Je l'ai déjà ».
+**Propriétés d'un objet :** nom, dimensions, rotation, hauteur de pose, prix, lien, modèle 3D, couleur, « Je l'ai déjà ».
+
+**Modèle 3D :** « Choisir un fichier .glb… » envoie un modèle personnel (GLB en un seul fichier, textures comprises, 50 Mo au plus) ; un refus s'affiche en message (« Modèle refusé : … »). Ensuite : « ✓ Modèle personnel, à l'échelle de l'objet » (ou « ⚠ Modèle illisible » : les formes simples restent), « Remplacer… » et « Retirer le modèle ». Le modèle vaut pour tous les objets identiques ; l'ajout et le retrait s'annulent avec `Ctrl+Z`.
 
 **Catalogue :** recherche, catégories, ensembles, « Mes produits », « Ajouter depuis un lien ».
 

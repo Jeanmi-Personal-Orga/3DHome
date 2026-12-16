@@ -5,7 +5,7 @@ const mm = z.number().int()
 const cents = z.number().int()
 const id = z.string().min(1)
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 export const nodeSchema = z.object({ id, x: mm, y: mm })
 
@@ -54,6 +54,8 @@ export const productSchema = z.object({
   imageId: z.string().nullable(),
   brand: z.string().nullable(),
   color: z.string(),
+  /** Modèle 3D personnel (GLB, version 5) ; `null` : formes simples. */
+  modelId: z.string().nullable(),
 })
 
 export const itemSchema = z.object({
@@ -238,6 +240,13 @@ const MIGRATIONS: Record<number, (p: Record<string, unknown>) => Record<string, 
     runs: [],
     levels: Array.isArray(p.levels) ? p.levels.map((l: unknown) => (typeof l === 'object' && l !== null ? { ...l, runs: [] } : l)) : p.levels,
   }),
+  // 4 → 5 : modèle 3D personnel, aucun au départ, sur chaque fiche produit.
+  4: (p) => ({ ...p, schemaVersion: 5, products: withoutModel(p.products) }),
+}
+
+/** Fiches produits d'un ancien fichier : chacune reçoit `modelId: null` (projet version 5, bibliothèque version 2). */
+export function withoutModel(products: unknown): unknown {
+  return Array.isArray(products) ? products.map((x: unknown) => (typeof x === 'object' && x !== null ? { ...x, modelId: null } : x)) : products
 }
 
 /** Fait passer un projet lu d'une version antérieure à la version actuelle ; le reste est laissé tel quel. */

@@ -97,7 +97,7 @@ test('tracés : un projet version 3 s’ouvre, on trace une gaine et des tuyaux,
   // Enregistré en version 4 avec les tracés.
   await expect(page.getByTestId('save-status')).toHaveText('✓ Enregistré', { timeout: 5000 })
   const saved = await page.request.get(`/api/projects/${id}`).then((r) => r.json())
-  expect(saved.schemaVersion).toBe(4)
+  expect(saved.schemaVersion).toBe(5)
   expect(saved.runs.map((r: { kind: string; status: string; extra: number; unitPrice: number }) => [r.kind, r.status, r.extra, r.unitPrice])).toEqual([
     ['electric', 'new', 2300, 1250],
     ['drain', 'new', 0, 2000],

@@ -166,6 +166,15 @@ Ajout demandé le 16/12/2026. Voir les gaines et tuyaux de l'étape 13 dans la v
 - [x] Une case « Afficher les gaines et tuyaux » les masque ou les montre, gardée comme préférence d'affichage
 - [x] Dans les propriétés, « Compter les verticales » reprend la longueur des verticales dessinées en 3D comme montées et descentes, en une seule opération annulable
 
+## Étape 15 : Modèles 3D personnels
+
+Ajout demandé le 16/12/2026. Donner à un meuble son propre modèle 3D (fichier GLB, téléchargé ou créé par l'utilisateur) à la place des formes simples. Nouveau format de projet (version 5) et de bibliothèque (version 2), avec migrations. Le chargement se fait avec le lecteur GLB fourni par three, sans nouvelle dépendance.
+
+- [x] Un projet des versions 1 à 4 et une bibliothèque de la version 1 s'ouvrent sans perte, sans aucun modèle
+- [x] Dans les propriétés d'un objet, « Modèle 3D » accepte un fichier .glb de 50 Mo au plus ; le serveur refuse avec un message clair un fichier qui n'est pas un GLB, qui dépend d'un autre fichier ou d'une adresse web, ou qui demande un décodeur supplémentaire (compression Draco, Meshopt, textures Basis)
+- [x] En 3D, le modèle remplace les formes simples de tous les objets de ce produit : agrandi ou réduit sans déformation pour tenir dans les dimensions de l'objet, centré, posé à sa hauteur de pose, tourné avec lui ; « Retirer le modèle » revient aux formes simples ; un modèle illisible laisse les formes simples et le dit
+- [x] Le plan 2D et le budget ne changent pas ; l'export d'un projet contient ses modèles et l'import les restaure ; la bibliothèque garde le modèle d'un produit
+
 ## Idées pour plus tard
 
-Import de modèles GLB personnels, détection automatique des noms de pièces.
+Détection automatique des noms de pièces.

@@ -247,6 +247,7 @@ export function readProductCsv(text: string, p: Project, today: string): CsvImpo
       imageId: null,
       brand: get('brand') || null,
       color: rawColor ? rawColor.toLowerCase() : (type?.color ?? DEFAULT_COLOR),
+      modelId: null,
     }
     if (p.products.some((x) => same(x, product)) || seen.some((x) => same(x, product))) return { line, status: 'duplicate', product }
     seen.push(product)

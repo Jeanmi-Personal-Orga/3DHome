@@ -14,6 +14,7 @@ import type { Item, Product, Project } from '../core/schema'
 import { productOf } from '../core/furniture'
 import { FITTINGS } from '../core/fittings'
 import { runPath3d } from '../core/runs'
+import { fitScale, useModel } from './models'
 import type { Run } from '../core/schema'
 import { itemParts, type Tone } from '../core/furniture3d'
 import { useEditorStore } from '../store/editorStore'
@@ -759,6 +760,10 @@ function FurnitureMesh({ item, product, selected, kit }: { item: Item; product: 
   const parts = useMemo(() => itemParts(product.category, product.width, product.depth, product.height), [product.category, product.width, product.depth, product.height])
   const [x, y, z] = toWorld(item, item.elevation)
   const active = useContext(ActiveLevel)
+  // Modèle personnel : une copie par objet (géométries et matériaux partagés), à l'échelle de la boîte de l'objet.
+  const model = useModel(product.modelId)
+  const clone = useMemo(() => (model?.status === 'ready' ? model.scene.clone(true) : null), [model])
+  const fit = model?.status === 'ready' ? fitScale(model.size, product.width / 1000, product.height / 1000, product.depth / 1000) : 1
   return (
     <group
       position={[x, y, z]}
@@ -770,7 +775,13 @@ function FurnitureMesh({ item, product, selected, kit }: { item: Item; product: 
         useEditorStore.getState().select({ kind: 'item', id: item.id })
       }}
     >
-      {parts.map((p, k) => (
+      {model?.status === 'ready' ? (
+        <>
+          <primitive object={clone!} position={[-model.center.x * fit, -model.min * fit, -model.center.z * fit]} scale={fit} />
+          {selected && <mesh geometry={kit.box} material={kit.material('#2f5d50', true)} position={[0, product.height / 2000, 0]} scale={[product.width / 1000, product.height / 1000, product.depth / 1000]} />}
+        </>
+      ) : (
+        parts.map((p, k) => (
         <mesh
           key={k}
           geometry={p.shape === 'box' ? kit.box : p.shape === 'cylinder' ? kit.cylinder : kit.sphere}
@@ -778,7 +789,8 @@ function FurnitureMesh({ item, product, selected, kit }: { item: Item; product: 
           position={[p.x / 1000, p.z / 1000, p.y / 1000]}
           scale={[p.sx / 1000, p.sz / 1000, p.sy / 1000]}
         />
-      ))}
+        ))
+      )}
     </group>
   )
 }

@@ -170,6 +170,7 @@ export function ProductLink() {
       imageId,
       brand: form.brand.trim() || null,
       color: entry.color,
+      modelId: null,
     }
     const r = useProjectStore.getState().apply((p) => addProducts(p, [draft]), { anyView: true })
     if (!r.ok) return notify(r.reason)

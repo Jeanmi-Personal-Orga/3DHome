@@ -15,6 +15,7 @@ const sofa: ProductFields = {
   imageId: null,
   brand: 'Marque A',
   color: '#7a8a99',
+  modelId: null,
 }
 const lamp: ProductFields = { ...sofa, name: 'Lampe', category: 'floor-lamp', width: 300, depth: 300, height: 1600, price: null, priceDate: null, url: null, brand: null }
 const project = () => createEmptyProject('p', 'Projet', '2026-12-15T10:00:00.000Z')
@@ -31,15 +32,23 @@ describe('bibliothèque partagée', () => {
     expect(parseLibrary(b.library).ok).toBe(true)
   })
 
+  it('garde le modèle 3D d’une fiche, et le recopie dans le projet', () => {
+    const withModel = { ...sofa, modelId: 'b'.repeat(24) }
+    const { library } = addToLibrary(emptyLibrary(), [withModel])
+    expect(library.products[0]!.modelId).toBe('b'.repeat(24))
+    const copied = copyToProject(project(), library.products[0]!)
+    expect(copied.project.products.find((x) => x.id === copied.productId)!.modelId).toBe('b'.repeat(24))
+  })
+
   it('retire une fiche', () => {
     const { library } = addToLibrary(emptyLibrary(), [sofa, lamp])
     expect(removeFromLibrary(library, 'l1').products.map((x) => x.name)).toEqual(['Lampe'])
   })
 
   it('refuse un fichier abîmé : version inconnue, prix négatif, identifiant en double', () => {
-    expect(parseLibrary({ version: 2, products: [] }).ok).toBe(false)
-    expect(parseLibrary({ version: 1, products: [{ ...sofa, id: 'l1', price: -1 }] }).ok).toBe(false)
-    expect(parseLibrary({ version: 1, products: [{ ...sofa, id: 'l1' }, { ...lamp, id: 'l1' }] }).ok).toBe(false)
+    expect(parseLibrary({ version: 3, products: [] }).ok).toBe(false)
+    expect(parseLibrary({ version: 2, products: [{ ...sofa, id: 'l1', price: -1 }] }).ok).toBe(false)
+    expect(parseLibrary({ version: 2, products: [{ ...sofa, id: 'l1' }, { ...lamp, id: 'l1' }] }).ok).toBe(false)
     expect(parseLibrary({ version: 1, products: [{ ...lamp, id: 'l1' }] }).ok).toBe(true)
   })
 

@@ -8,6 +8,7 @@ import fixture from '../fixtures/appartement-test.json'
 import fixtureV1 from '../fixtures/appartement-test-v1.json'
 import { createApp } from './app'
 import { KEPT_VERSIONS } from './storage'
+import { tinyGlb } from '../src/core/glb'
 
 let dir: string
 let app: ReturnType<typeof createApp>
@@ -123,11 +124,11 @@ describe('accès local uniquement', () => {
 })
 
 describe('bibliothèque partagée', () => {
-  const lib = { version: 1, products: [{ id: 'l1', name: 'Lampe', category: 'floor-lamp', width: 300, depth: 300, height: 1600, price: null, priceDate: null, url: null, imageId: null, brand: null, color: '#3f3f3f' }] }
+  const lib = { version: 2, products: [{ id: 'l1', name: 'Lampe', category: 'floor-lamp', width: 300, depth: 300, height: 1600, price: null, priceDate: null, url: null, imageId: null, brand: null, color: '#3f3f3f', modelId: null }] }
   const putLib = (body: unknown) => app.request('/api/library', { method: 'PUT', headers: json, body: JSON.stringify(body) })
 
   it('vide au départ, puis enregistrée et relue, avec la version précédente gardée', async () => {
-    expect(await (await app.request('/api/library', { headers: local })).json()).toEqual({ version: 1, products: [] })
+    expect(await (await app.request('/api/library', { headers: local })).json()).toEqual({ version: 2, products: [] })
     expect((await putLib(lib)).status).toBe(200)
     expect(await (await app.request('/api/library', { headers: local })).json()).toEqual(lib)
     expect((await putLib({ version: 1, products: [] })).status).toBe(200)
@@ -191,6 +192,31 @@ describe('images', () => {
   })
 })
 
+describe('modèles 3D personnels', () => {
+  const send = (body: Uint8Array) => app.request('/api/models', { method: 'POST', headers: { ...local, 'content-type': 'model/gltf-binary' }, body: body as Uint8Array<ArrayBuffer> })
+
+  it('enregistre un GLB autonome et le relit à l’identique', async () => {
+    const glb = tinyGlb()
+    const r = await send(glb)
+    expect(r.status).toBe(201)
+    const { id } = (await r.json()) as { id: string }
+    expect(id).toMatch(/^[a-f0-9]{24}$/)
+    const back = await app.request(`/api/models/${id}`, { headers: local })
+    expect(back.headers.get('content-type')).toBe('model/gltf-binary')
+    expect(Buffer.from(await back.arrayBuffer()).equals(Buffer.from(glb))).toBe(true)
+  })
+
+  it('refuse avec un message clair ce qui n’est pas un GLB autonome, sans rien écrire', async () => {
+    const png = await send(Buffer.from('89504e470d0a1a0a', 'hex'))
+    expect(png.status).toBe(400)
+    expect((await png.json()).error).toMatch(/pas un modèle GLB/)
+    const web = await send(tinyGlb({ images: [{ uri: 'https://exemple.test/t.jpg' }] }))
+    expect((await web.json()).error).toMatch(/adresses web/)
+    await expect(readdir(join(dir, 'models'))).rejects.toThrow()
+    expect((await app.request('/api/models/..%2F..%2Fprojects', { headers: local })).status).toBe(404)
+  })
+})
+
 describe('interface compilée', () => {
   it('sert index.html et les fichiers, avec le même contrôle d’accès local', async () => {
     const web = await mkdtemp(join(tmpdir(), 'plan3d-web-'))
@@ -239,6 +265,29 @@ describe('export, import, duplication et restauration', () => {
     expect(await (await app2.request('/api/projects/appartement-test', { headers: local })).json()).toEqual(project)
     const img = await app2.request(`/api/images/${imageId}`, { headers: local })
     expect(Buffer.from(await img.arrayBuffer()).equals(png)).toBe(true)
+    await rm(other, { recursive: true, force: true })
+  })
+
+  it('l’export contient les modèles 3D du projet, et l’import les restaure', async () => {
+    const glb = tinyGlb()
+    const { id: modelId } = (await (await app.request('/api/models', { method: 'POST', headers: local, body: glb as Uint8Array<ArrayBuffer> })).json()) as { id: string }
+    const project = { ...fixture, products: fixture.products.map((x, i) => (i === 0 ? { ...x, modelId } : x)) }
+    expect((await put('appartement-test', project)).status).toBe(200)
+    const file = await (await app.request('/api/projects/appartement-test/export', { headers: local })).json()
+    expect(file.models).toEqual([{ id: modelId, data: Buffer.from(glb).toString('base64') }])
+    const other = await mkdtemp(join(tmpdir(), 'plan3d-'))
+    const app2 = createApp(other)
+    expect((await (await app2.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(file) })).json()).ok).toBe(true)
+    expect(await (await app2.request('/api/projects/appartement-test', { headers: local })).json()).toEqual(project)
+    const m = await app2.request(`/api/models/${modelId}`, { headers: local })
+    expect(Buffer.from(await m.arrayBuffer()).equals(Buffer.from(glb))).toBe(true)
+    // Un fichier dont le modèle manque est refusé ; un export d'avant l'étape 15 (sans « models ») reste lisible.
+    const missing = await app2.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify({ ...file, models: [] }) })
+    expect((await missing.json()).error).toMatch(/Modèle 3D absent/)
+    const { models: _ignored, ...old } = await (await app.request('/api/projects/appartement-test/export', { headers: local })).json()
+    void _ignored
+    const oldProject = { ...old, project: fixture }
+    expect((await (await app2.request('/api/projects/import', { method: 'POST', headers: json, body: JSON.stringify(oldProject) })).json()).ok).toBe(true)
     await rm(other, { recursive: true, force: true })
   })
 

@@ -3,8 +3,10 @@ import { bodyLimit } from 'hono/body-limit'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { relative } from 'node:path'
 import { ImageStore, MAX_IMAGE_BYTES } from './images'
+import { ModelStore } from './models'
+import { MAX_MODEL_BYTES } from '../src/core/glb'
 import { parseProject, type Project } from '../src/core/schema'
-import { duplicateProject, exportFileName, makeProjectFile, parseProjectFile, projectImageIds, remapImages } from '../src/core/projectFile'
+import { duplicateProject, exportFileName, makeProjectFile, parseProjectFile, projectImageIds, projectModelIds, remapImages, remapModels } from '../src/core/projectFile'
 import { Storage } from './storage'
 import { LibraryStore } from './library'
 import { parseLibrary } from '../src/core/library'
@@ -39,6 +41,7 @@ export function isLocalOrigin(origin: string | undefined): boolean {
 export function createApp(dataDir: string, options: { staticDir?: string; pageTransport?: Transport } = {}) {
   const storage = new Storage(dataDir)
   const images = new ImageStore(dataDir)
+  const models = new ModelStore(dataDir)
   const library = new LibraryStore(dataDir)
   const importSites = new ImportSites(dataDir)
   const transport = options.pageTransport ?? httpsTransport
@@ -103,7 +106,13 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
       if (!img) return c.json({ error: `Image introuvable (${imageId}) : l’export serait incomplet.` }, 409)
       embedded.push({ id: imageId, data: Buffer.from(img.bytes).toString('base64') })
     }
-    const file = makeProjectFile(r.project, embedded, new Date().toISOString())
+    const embeddedModels = []
+    for (const modelId of projectModelIds(r.project)) {
+      const m = await models.read(modelId)
+      if (!m) return c.json({ error: `Modèle 3D introuvable (${modelId}) : l’export serait incomplet.` }, 409)
+      embeddedModels.push({ id: modelId, data: Buffer.from(m).toString('base64') })
+    }
+    const file = makeProjectFile(r.project, embedded, new Date().toISOString(), embeddedModels)
     c.header('content-disposition', `attachment; filename="${exportFileName(r.project)}"`)
     return c.json(file)
   })
@@ -124,7 +133,13 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
       if (!saved.ok) return c.json({ error: saved.reason }, 400)
       if (saved.id !== img.id) map.set(img.id, saved.id)
     }
-    let project: Project = remapImages(f.file.project, map)
+    const modelMap = new Map<string, string>()
+    for (const m of f.file.models) {
+      const saved = await models.restore(m.id, new Uint8Array(Buffer.from(m.data, 'base64')))
+      if (!saved.ok) return c.json({ error: saved.reason }, 400)
+      if (saved.id !== m.id) modelMap.set(m.id, saved.id)
+    }
+    let project: Project = remapModels(remapImages(f.file.project, map), modelMap)
     const renamed = await storage.exists(project.id)
     if (renamed) project = { ...project, id: await freeId(project.id), name: `${project.name} (importé)` }
     await storage.write(project)
@@ -219,6 +234,26 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
       return r.ok ? c.json({ id: r.id }, 201) : c.json({ error: r.reason }, 400)
     },
   )
+
+  /** Modèle 3D personnel (GLB), choisi par l'utilisateur pour un produit. */
+  app.post(
+    '/api/models',
+    bodyLimit({ maxSize: MAX_MODEL_BYTES, onError: (c) => c.json({ error: 'Modèle trop lourd : 50 Mo au maximum.' }, 413) }),
+    async (c) => {
+      const r = await models.save(new Uint8Array(await c.req.arrayBuffer()))
+      return r.ok ? c.json({ id: r.id }, 201) : c.json({ error: r.reason }, 400)
+    },
+  )
+
+  app.get('/api/models/:id', async (c) => {
+    const m = await models.read(c.req.param('id'))
+    if (!m) return c.json({ error: 'Modèle introuvable.' }, 404)
+    return c.body(m as Uint8Array<ArrayBuffer>, 200, {
+      'content-type': 'model/gltf-binary',
+      'cache-control': 'private, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+    })
+  })
 
   app.get('/api/images/:id', async (c) => {
     const img = await images.read(c.req.param('id'))

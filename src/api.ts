@@ -57,6 +57,8 @@ export const api = {
     }),
   uploadImage: (file: Blob) =>
     call<{ id: string }>('/api/images', { method: 'POST', headers: { 'content-type': file.type || 'application/octet-stream' }, body: file }),
+  /** Modèle 3D personnel (.glb) : vérifié par le serveur avant d'être gardé. */
+  uploadModel: (file: Blob) => call<{ id: string }>('/api/models', { method: 'POST', headers: { 'content-type': 'model/gltf-binary' }, body: file }),
   duplicate: (id: string) => call<{ ok: true; id: string }>(`/api/projects/${encodeURIComponent(id)}/duplicate`, { method: 'POST' }),
   exportUrl: (id: string) => `/api/projects/${encodeURIComponent(id)}/export`,
   importProject: (file: Blob) =>

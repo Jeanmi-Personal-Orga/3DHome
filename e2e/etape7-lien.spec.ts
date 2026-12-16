@@ -127,7 +127,7 @@ test('un prix de plus de 30 jours est signalé, et s’actualise pour ce seul pr
   const id = await newProject(page, 'Prix ancien')
   const p = await (await page.request.get(`/api/projects/${id}`)).json()
   p.products = [
-    { id: 'p1', name: 'Canapé ancien prix', category: 'sofa', width: 2100, depth: 950, height: 850, price: 55000, priceDate: '2026-01-10', url: 'https://www.ikea.com/fr/fr/p/complete/', imageId: null, brand: null, color: '#7a8a99' },
+    { id: 'p1', name: 'Canapé ancien prix', category: 'sofa', width: 2100, depth: 950, height: 850, price: 55000, priceDate: '2026-01-10', url: 'https://www.ikea.com/fr/fr/p/complete/', imageId: null, brand: null, color: '#7a8a99', modelId: null },
   ]
   p.items = [{ id: 'i1', productId: 'p1', x: 0, y: 0, elevation: 0, rotation: 0, owned: false }]
   expect((await page.request.put(`/api/projects/${id}`, { data: p })).ok()).toBe(true)

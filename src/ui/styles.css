@@ -404,3 +404,4 @@ p { margin: 0; }
 /* Tracés (étape 13) */
 .run-mark { margin-left: auto; flex: none; }
 .fold-sub { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.field .field-title { font-size: 14px; color: var(--text-2); }

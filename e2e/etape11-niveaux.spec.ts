@@ -91,7 +91,7 @@ test('plusieurs niveaux : un projet version 2 s’ouvre, on ajoute un étage, on
   // Enregistré au format 3 : le niveau principal à la racine, l'étage dans `levels`.
   await expect(page.getByTestId('save-status')).toHaveText('✓ Enregistré', { timeout: 5000 })
   const saved = await page.request.get(`/api/projects/${id}`).then((r) => r.json())
-  expect(saved.schemaVersion).toBe(4)
+  expect(saved.schemaVersion).toBe(5)
   expect(saved.mainLevel).toEqual({ name: 'Niveau principal', elevation: 0 })
   expect(saved.walls).toHaveLength(10)
   expect(saved.fittings).toEqual([])

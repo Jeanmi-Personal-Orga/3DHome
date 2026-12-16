@@ -56,12 +56,13 @@ describe('import d’une liste de produits', () => {
           imageId: null,
           brand: 'Marque A',
           color: '#aabbcc',
+          modelId: null,
         },
       },
       {
         line: 3,
         status: 'ok',
-        product: { name: 'Lampe', category: 'other', width: 300, depth: 300, height: 1600, price: null, priceDate: null, url: null, imageId: null, brand: null, color: '#c8c2b8' },
+        product: { name: 'Lampe', category: 'other', width: 300, depth: 300, height: 1600, price: null, priceDate: null, url: null, imageId: null, brand: null, color: '#c8c2b8', modelId: null },
       },
     ])
   })

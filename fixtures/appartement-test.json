@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "id": "appartement-test",
   "name": "Appartement de test",
   "updatedAt": "2026-12-15T10:00:00.000Z",
@@ -43,10 +43,10 @@
     { "id": "r6", "x": 6600, "y": 5100, "name": "Salle de bain", "floorColor": null, "view": "project" }
   ],
   "products": [
-    { "id": "p1", "name": "Canapé fictif", "category": "sofa", "width": 2000, "depth": 900, "height": 850, "price": 49900, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#7a8a99" },
-    { "id": "p2", "name": "Lit double fictif", "category": "double-bed", "width": 1600, "depth": 2000, "height": 900, "price": 35000, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#c8b59b" },
-    { "id": "p3", "name": "Îlot fictif sans prix", "category": "kitchen-island", "width": 1200, "depth": 800, "height": 900, "price": null, "priceDate": null, "url": null, "imageId": null, "brand": null, "color": "#e6e2da" },
-    { "id": "p4", "name": "Table déjà possédée", "category": "table", "width": 1400, "depth": 800, "height": 750, "price": 20000, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#9c7650" }
+    { "id": "p1", "name": "Canapé fictif", "category": "sofa", "width": 2000, "depth": 900, "height": 850, "price": 49900, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#7a8a99", "modelId": null },
+    { "id": "p2", "name": "Lit double fictif", "category": "double-bed", "width": 1600, "depth": 2000, "height": 900, "price": 35000, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#c8b59b", "modelId": null },
+    { "id": "p3", "name": "Îlot fictif sans prix", "category": "kitchen-island", "width": 1200, "depth": 800, "height": 900, "price": null, "priceDate": null, "url": null, "imageId": null, "brand": null, "color": "#e6e2da", "modelId": null },
+    { "id": "p4", "name": "Table déjà possédée", "category": "table", "width": 1400, "depth": 800, "height": 750, "price": 20000, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#9c7650", "modelId": null }
   ],
   "items": [
     { "id": "i1", "productId": "p1", "x": 1200, "y": 600, "elevation": 0, "rotation": 0, "owned": false },

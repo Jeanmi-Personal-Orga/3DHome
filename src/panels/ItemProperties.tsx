@@ -1,5 +1,5 @@
 /** Propriétés d'un objet posé (docs/INTERFACE.md) : nom, dimensions, rotation, hauteur de pose, prix, lien, couleur, « Je l'ai déjà ». */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { catalogEntry } from '../core/catalog'
 import { formatMoney, moneyToInput, parseMoney } from '../core/format'
 import { deleteItem, duplicateItem, itemConflicts, productOf, refreshPrice, resizeItem, rotateItem, updateItem, updateProduct } from '../core/furniture'
@@ -11,6 +11,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useLibraryStore } from '../store/libraryStore'
 import { sameProduct } from '../core/library'
 import { ColorField, LengthField, reason as res, useEditable } from './fields'
+import { useModel } from '../view3d/models'
 
 /** Date du jour au format AAAA-MM-JJ, heure locale. */
 function today(): string {
@@ -34,6 +35,26 @@ export function ItemProperties({ item }: { item: Item }) {
   const conflict = useMemo(() => itemConflicts(project).has(item.id), [project, item.id])
   const library = useLibraryStore((s) => s.library)
   const [refreshing, setRefreshing] = useState(false)
+  const modelState = useModel(product.modelId)
+  const [uploading, setUploading] = useState(false)
+  const modelInput = useRef<HTMLInputElement>(null)
+  /** Envoie le fichier choisi ; le serveur le refuse avec un message clair s'il n'est pas un GLB autonome. */
+  const chooseModel = async (input: HTMLInputElement) => {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    if (!/\.glb$/i.test(file.name)) return notify('Choisis un fichier .glb (glTF binaire). Un fichier .gltf, .obj ou .fbx doit d’abord être exporté en .glb.')
+    setUploading(true)
+    try {
+      const { id } = await api.uploadModel(file)
+      const r = apply((p) => updateProduct(p, product.id, { modelId: id }, today()))
+      if (r.ok) notify(`Modèle 3D ajouté à « ${product.name} ».`)
+    } catch (e) {
+      notify(e instanceof Error ? `Modèle refusé : ${e.message}` : 'Modèle refusé.')
+    } finally {
+      setUploading(false)
+    }
+  }
   /** Relit la page de CE produit (un seul à la fois) et note le prix du jour ; un refus laisse le prix tel quel. */
   const refresh = async () => {
     if (!product.url) return
@@ -182,6 +203,37 @@ export function ItemProperties({ item }: { item: Item }) {
           onBlur={url.commit}
           onKeyDown={enter(url)}
         />
+      </div>
+
+      <div className="field" data-testid="item-model">
+        <span className="field-title">Modèle 3D</span>
+        <input ref={modelInput} type="file" accept=".glb,model/gltf-binary" hidden onChange={(e) => void chooseModel(e.target)} data-testid="item-model-file" />
+        {product.modelId ? (
+          <>
+            <span className="help" data-testid="item-model-status">
+              {modelState?.status === 'error'
+                ? '⚠ Modèle illisible : les formes simples restent affichées en 3D. Choisis un autre fichier .glb.'
+                : modelState?.status === 'ready'
+                  ? `✓ Modèle personnel, à l’échelle de l’objet${sharedBy > 1 ? ` (pour les ${sharedBy} objets identiques)` : ''}.`
+                  : 'Lecture du modèle…'}
+            </span>
+            <div className="row">
+              <button type="button" className="btn btn-small" disabled={uploading} onClick={() => modelInput.current?.click()} data-testid="item-model-choose">
+                {uploading ? 'Envoi du modèle…' : 'Remplacer…'}
+              </button>
+              <button type="button" className="btn btn-small" onClick={() => apply((p) => updateProduct(p, product.id, { modelId: null }, today()))} data-testid="item-model-remove">
+                Retirer le modèle
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-small" disabled={uploading} onClick={() => modelInput.current?.click()} data-testid="item-model-choose">
+              {uploading ? 'Envoi du modèle…' : 'Choisir un fichier .glb…'}
+            </button>
+            <span className="help">Ton propre modèle (GLB, 50 Mo au plus, textures comprises) remplace les formes simples en 3D. Il est agrandi ou réduit sans déformation pour tenir dans les dimensions ci-dessus.</span>
+          </>
+        )}
       </div>
 
       <ColorField id="item-color" label="Couleur" color={product.color} fallback={product.color} onCommit={(c) => apply((p) => updateProduct(p, product.id, { color: c }, today()))} />

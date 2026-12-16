@@ -7,7 +7,7 @@
 - 3D (three.js) : `X = x / 1000`, `Z = y / 1000`, `Y` = hauteur en mètres. Une rotation du plan de `r` degrés devient `-r` autour de Y.
 - Identifiants : chaînes uniques, stables.
 
-## Schéma (version 4)
+## Schéma (version 5)
 
 À écrire avec zod dans `src/core/schema.ts` ; les types TypeScript en sont déduits.
 
@@ -93,6 +93,7 @@ type Product = {               // fiche, partagée par plusieurs objets
   imageId: string | null
   brand: string | null
   color: string
+  modelId: string | null       // version 5 : modèle 3D personnel (GLB) ; null : formes simples
 }
 
 type Item = {                  // objet posé
@@ -143,8 +144,9 @@ Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait pass
 | 1 | 2 | Ajout de `fittings`, vide |
 | 2 | 3 | Le plan devient le niveau principal : ajout de `mainLevel` (« Niveau principal », hauteur 0) et de `levels`, vide |
 | 3 | 4 | Ajout de `runs`, vide, à la racine et dans chaque niveau |
+| 4 | 5 | Ajout de `modelId: null` sur chaque fiche produit |
 
-`fixtures/appartement-test-v1.json`, `-v2.json` et `-v3.json` gardent l'appartement de test aux formats 1, 2 et 3 pour vérifier les migrations.
+`fixtures/appartement-test-v1.json` à `-v4.json` gardent l'appartement de test aux formats 1 à 4 pour vérifier les migrations.
 
 ### Niveaux
 
@@ -277,6 +279,7 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 | `POST /api/projects/:id/duplicate` | Dupliquer un projet |
 | `GET /api/projects/:id/versions`, `POST /api/projects/:id/restore` | Versions précédentes, restauration |
 | `POST /api/images`, `GET /api/images/:id` | Images (PNG, JPG, WebP, 20 Mo maximum) |
+| `POST /api/models`, `GET /api/models/:id` | Modèles 3D personnels (GLB autonome, 50 Mo maximum), dans `data/models/` |
 | `POST /api/products/preview` | Lire une page produit |
 | `POST /api/products/image` | Télécharger la photo d'un produit, après validation |
 | `GET`, `PUT /api/library` | Lire, enregistrer la bibliothèque de produits |
@@ -300,11 +303,20 @@ Calcul local, dans le navigateur (`src/core/detect.ts`), en pixels de l'image pu
 
 Une bande est décrite dans son repère : `h` (le long = x), `v` (le long = y) ou `d` avec un `angle`. Un plan sans mur en biais donne exactement les mêmes propositions qu'avant l'étape 12.
 
+## Modèles 3D personnels
+
+Une fiche produit peut porter un modèle 3D choisi par l'utilisateur (`modelId`), partagé par tous ses objets.
+
+- **Vérification à l'envoi** (`checkGlb`, `src/core/glb.ts`), par le serveur, avant tout enregistrement : en-tête GLB 2 (« glTF », version 2, longueur exacte), premier bloc JSON lisible avec `asset.version` 2.x ; aucun `buffers[].uri` ni `images[].uri` hors `data:` (rien à charger d'ailleurs : ni fichier voisin, ni adresse web) ; aucune extension qui exige un décodeur à part (`KHR_draco_mesh_compression`, `EXT_meshopt_compression`, `KHR_meshopt_compression`, `KHR_texture_basisu`) ; 50 Mo au plus. Un refus donne un message en français et n'écrit rien.
+- **3D.** Lu une fois par identifiant avec le lecteur GLB de three (`three/addons`, sans dépendance nouvelle). Boîte englobante du modèle → échelle unique `min(largeur/bx, hauteur/by, profondeur/bz)` (axes du modèle : x = largeur, y = hauteur, z = profondeur ; une dimension nulle est ignorée), centré sur l'objet en largeur et profondeur, le bas posé à la hauteur de pose, tourné avec l'objet. Pas de déformation : un modèle d'autres proportions laisse du vide dans une direction.
+- **Illisible** (fichier absent, abîmé, vide) : les formes simples restent affichées et les propriétés de l'objet le disent.
+- Le plan 2D, les chevauchements et le budget ne dépendent que des dimensions de la fiche, jamais du modèle.
+
 ## Export d'un projet
 
-Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) y sont ; il manque une image : l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`).
+Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }], models: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) et tous les modèles 3D des fiches produits y sont ; s'il en manque un, l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`). Un fichier exporté avant l'étape 15, sans `models`, reste lisible.
 
-À l'import : le format, le projet (mêmes règles qu'un enregistrement) et la présence de chaque image sont vérifiés ; chaque image est relue (PNG, JPG ou WebP). Une image garde son identifiant s'il est libre ou s'il désigne déjà la même image, sinon elle en reçoit un nouveau et le projet est mis à jour. Le projet garde son identifiant s'il est libre ; sinon il est rangé à côté, sous un nouvel identifiant et le nom « … (importé) ». Ainsi, un projet exporté puis réimporté ailleurs est identique, image comprise.
+À l'import : le format, le projet (mêmes règles qu'un enregistrement) et la présence de chaque image sont vérifiés ; chaque image est relue (PNG, JPG ou WebP), chaque modèle revérifié comme à l'envoi. Une image garde son identifiant s'il est libre ou s'il désigne déjà la même image, sinon elle en reçoit un nouveau et le projet est mis à jour. Le projet garde son identifiant s'il est libre ; sinon il est rangé à côté, sous un nouvel identifiant et le nom « … (importé) ». Ainsi, un projet exporté puis réimporté ailleurs est identique, image comprise.
 
 ## Import d'un produit
 
@@ -348,8 +360,10 @@ Les tests utilisent des pages HTML fictives dans `fixtures/`, jamais les vrais s
 Produits gardés par l'utilisateur pour **tous** ses projets, dans `data/library.json` (hors des projets) :
 
 ```ts
-type Library = { version: 1; products: Product[] }   // identifiants « l1 », « l2 »…
+type Library = { version: 2; products: Product[] }   // identifiants « l1 », « l2 »…
 ```
+
+Version 1 → 2 (étape 15) : chaque fiche reçoit `modelId: null`. La bibliothèque garde le modèle 3D d'une fiche ; poser le produit le recopie avec elle.
 
 - La bibliothèque n'est **pas** une source du projet : poser un de ses produits **copie** sa fiche dans `project.products` (réutilisée si une fiche identique, prix compris, y est déjà). Le projet reste complet à lui seul ; retirer un produit de la bibliothèque ne change aucun projet.
 - Même produit : même nom, mêmes dimensions, même lien. Un produit déjà présent n'est pas ajouté une seconde fois.
