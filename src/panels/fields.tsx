@@ -42,6 +42,7 @@ export function LengthField({
   mm,
   unit,
   allowZero = false,
+  signed = false,
   onCommit,
 }: {
   id: string
@@ -49,13 +50,18 @@ export function LengthField({
   mm: number
   unit: LengthUnit
   allowZero?: boolean
+  /** Accepte une valeur négative (« -2,7 ») et zéro : hauteur d'un sous-sol. */
+  signed?: boolean
   onCommit: (mm: number) => string | null
 }) {
   const field = useEditable(lengthToInput(mm, unit))
   const [error, setError] = useState<string | null>(null)
   useEffect(() => setError(null), [mm, unit])
-  const save = (text: string) => {
-    const v = allowZero && /^\s*0([.,]0*)?\s*$/.test(text) ? 0 : parseLength(text, unit)
+  const save = (input: string) => {
+    const negative = signed && /^\s*-/.test(input)
+    const text = negative ? input.replace(/^\s*-/, '') : input
+    const read = (allowZero || signed) && /^\s*0([.,]0*)?\s*$/.test(text) ? 0 : parseLength(text, unit)
+    const v = read !== null && negative ? -read : read
     if (v === null) {
       setError('Longueur invalide.')
       return

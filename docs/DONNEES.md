@@ -7,13 +7,13 @@
 - 3D (three.js) : `X = x / 1000`, `Z = y / 1000`, `Y` = hauteur en mètres. Une rotation du plan de `r` degrés devient `-r` autour de Y.
 - Identifiants : chaînes uniques, stables.
 
-## Schéma (version 2)
+## Schéma (version 3)
 
 À écrire avec zod dans `src/core/schema.ts` ; les types TypeScript en sont déduits.
 
 ```ts
 type Project = {
-  schemaVersion: 2
+  schemaVersion: 3
   id: string
   name: string
   updatedAt: string            // ISO 8601
@@ -37,6 +37,18 @@ type Project = {
   items: Item[]
   works: Work[]
   fittings: Fitting[]           // version 2
+  mainLevel: { name: string; elevation: number }  // version 3 : le plan ci-dessus est celui du niveau principal
+  levels: Level[]               // version 3 : les autres niveaux
+}
+
+// Un niveau supplémentaire : les mêmes listes que le plan à la racine. Produits et réglages sont communs.
+type Level = {
+  id: string                    // « niv1 », « niv2 »… ; « main » est réservé au niveau principal
+  name: string
+  elevation: number             // mm, hauteur de son sol par rapport à celui du niveau principal ; négative pour un sous-sol
+  background: Project['background']
+  nodes: Node[]; walls: Wall[]; openings: Opening[]; roomLabels: RoomLabel[]
+  items: Item[]; works: Work[]; fittings: Fitting[]
 }
 
 type Wall = {
@@ -119,8 +131,21 @@ Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait pass
 | De | Vers | Changement |
 |---|---|---|
 | 1 | 2 | Ajout de `fittings`, vide |
+| 2 | 3 | Le plan devient le niveau principal : ajout de `mainLevel` (« Niveau principal », hauteur 0) et de `levels`, vide |
 
-`fixtures/appartement-test-v1.json` garde l'appartement de test au format 1 pour vérifier la migration.
+`fixtures/appartement-test-v1.json` et `fixtures/appartement-test-v2.json` gardent l'appartement de test aux formats 1 et 2 pour vérifier les migrations.
+
+### Niveaux
+
+Le plan du **niveau principal** reste à la racine du projet, comme dans les versions précédentes ; chaque autre niveau a le sien dans `levels`. Les identifiants (murs, nœuds, objets, travaux, points) sont propres à chaque niveau : deux niveaux peuvent avoir chacun un mur `w1`. Les produits, le nom et les réglages sont communs à tous les niveaux.
+
+- **Vue d'un niveau.** `levelView(project, levelId)` renvoie un `Project` ordinaire dont la racine porte le plan de ce niveau ; toutes les opérations d'édition s'y appliquent sans changement, puis `mergeLevel` remet le résultat à sa place (le nom, les réglages et les produits sont repris tels quels). Pour le niveau principal, la vue est le projet lui-même.
+- **Ordre.** Les niveaux sont rangés par hauteur ; deux niveaux ne peuvent pas avoir la même hauteur, ni le même nom (sans tenir compte des majuscules). Un nom vide est refusé.
+- **Nouveau niveau.** Vide, nommé « Étage N », posé au-dessus du plus haut : hauteur du plus haut + `settings.wallHeight` + 200 mm de plancher. Ce sont des valeurs de départ, modifiables.
+- **Supprimer.** Le niveau principal ne se supprime pas. Supprimer un autre niveau enlève tout son contenu ; c'est annulable.
+- **Reprendre les murs du dessous.** Sur un niveau sans murs : copie les nœuds et les murs de l'état existant du niveau juste en dessous (murs `existing` et `demolished`, pas les murs `new`), tous `existing`, sans couleur ; ni ouvertures, ni pièces, ni meubles, ni travaux.
+- **Plan 2D.** Le niveau du dessous peut s'afficher en transparence : les murs de son état Projet, sans interaction.
+- **3D.** Le niveau affiché reste à la hauteur 0 ; chaque autre niveau est décalé de `elevation − elevation du niveau affiché`. Les autres niveaux ne réagissent pas aux clics. Ceux au-dessus du niveau affiché sont masqués sauf demande.
 
 ### Points électriques et d'eau
 
@@ -199,6 +224,7 @@ total    = mobilier + travaux
 - Mobilier : une ligne par produit, avec le nombre de ses objets non possédés. `missingCount` compte les **lignes** sans prix : un produit sans prix posé deux fois est un seul prix à renseigner.
 - Points électriques et d'eau : des lignes de travaux, une par type, statut et prix (« Prises à créer × 3 »). Une ligne sans prix compte pour un prix à renseigner.
 - Export CSV pour Excel en français : UTF-8 avec BOM, séparateur `;`, virgule décimale sans séparateur de milliers, fins de ligne CRLF. Colonnes : Catégorie, Libellé, Quantité, Unité, Prix unitaire (€), Montant (€), Remarque ; puis les deux sous-totaux et le total.
+- **Plusieurs niveaux.** Chaque niveau a son budget (`computeBudget` de sa vue) ; `computeProjectBudget(project)` renvoie ces budgets et leurs sommes (mobilier, travaux, total, `missingCount`). Un produit posé sur deux niveaux compte sur chacun. La barre d'état, l'impression, les variantes et l'export CSV comptent tous les niveaux. Avec un seul niveau, le CSV est celui décrit ci-dessus ; avec plusieurs, une colonne « Niveau » s'ajoute en tête, suivie d'un sous-total par niveau avant les sous-totaux et le total du logement.
 
 ### Démolition
 
@@ -235,7 +261,7 @@ Une seule ligne par mur démoli ; elle reste un forfait d'une unité, seul son p
 
 ## Export d'un projet
 
-Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan, photos des produits) y sont ; il manque une image : l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`).
+Un seul fichier JSON (`<nom>.monplan3d.json`) : `{ format: "mon-plan-3d", version: 1, exportedAt, project, images: [{ id, data }] }`, `data` en base64. Toutes les images utilisées (fond de plan de chaque niveau, photos des produits) y sont ; il manque une image : l'export est refusé plutôt qu'incomplet (`src/core/projectFile.ts`).
 
 À l'import : le format, le projet (mêmes règles qu'un enregistrement) et la présence de chaque image sont vérifiés ; chaque image est relue (PNG, JPG ou WebP). Une image garde son identifiant s'il est libre ou s'il désigne déjà la même image, sinon elle en reçoit un nouveau et le projet est mis à jour. Le projet garde son identifiant s'il est libre ; sinon il est rangé à côté, sous un nouvel identifiant et le nom « … (importé) ». Ainsi, un projet exporté puis réimporté ailleurs est identique, image comprise.
 

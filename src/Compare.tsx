@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, ApiError } from './api'
 import { compareProjects, type CompareCell } from './core/compare'
 import { formatArea, formatMoney, formatMoneyDelta } from './core/format'
+import { levelViews } from './core/levels'
 import type { Project } from './core/schema'
 import { PlanDrawing } from './plan2d/PlanDrawing'
 
@@ -101,7 +102,12 @@ export function Compare({ ids, onBack, onOpen }: { ids: string[]; onBack: () => 
             <th scope="row">Plan</th>
             {projects.map((p) => (
               <td key={p.id}>
-                <PlanDrawing project={p} view="project" widthPx={300} ratio={0.75} className="compare-plan" />
+                {levelViews(p).map(({ level, view }, i, all) => (
+                  <div key={level.id}>
+                    {all.length > 1 && <p className="compare-level">{level.name}</p>}
+                    <PlanDrawing project={view} view="project" widthPx={300} ratio={0.75} className="compare-plan" />
+                  </div>
+                ))}
               </td>
             ))}
           </tr>

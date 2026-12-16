@@ -156,11 +156,11 @@ export function computeBudget(p: Project): Budget {
 export const UNIT_LABELS: Record<Work['unit'], string> = { fixed: 'forfait', m2: 'm²', m: 'm', unit: 'unité' }
 
 /** Nombre pour Excel en français : virgule décimale, sans séparateur de milliers. */
-const num = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
-const euros = (cents: number | null) => (cents === null ? '' : num(cents / 100, 2))
-const qty = (v: number) => (Number.isInteger(v) ? String(v) : num(v, 2).replace(/,?0+$/, ''))
+export const num = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
+export const euros = (cents: number | null) => (cents === null ? '' : num(cents / 100, 2))
+export const qty = (v: number) => (Number.isInteger(v) ? String(v) : num(v, 2).replace(/,?0+$/, ''))
 
-function cell(v: string): string {
+export function cell(v: string): string {
   return /[";\r\n]/.test(v) || v !== v.trim() ? `"${v.replace(/"/g, '""')}"` : v
 }
 

@@ -5,7 +5,7 @@ const mm = z.number().int()
 const cents = z.number().int()
 const id = z.string().min(1)
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export const nodeSchema = z.object({ id, x: mm, y: mm })
 
@@ -100,6 +100,25 @@ export const backgroundSchema = z.object({
   locked: z.boolean(),
 })
 
+/**
+ * Niveau supplémentaire (version 3) : son propre plan, avec les mêmes listes que la racine du projet.
+ * Les identifiants sont propres à chaque niveau ; les produits et les réglages sont communs.
+ */
+export const levelSchema = z.object({
+  id,
+  name: z.string(),
+  /** Hauteur du sol de ce niveau par rapport à celui du niveau principal (négative pour un sous-sol). */
+  elevation: mm,
+  background: backgroundSchema.nullable(),
+  nodes: z.array(nodeSchema),
+  walls: z.array(wallSchema),
+  openings: z.array(openingSchema),
+  roomLabels: z.array(roomLabelSchema),
+  items: z.array(itemSchema),
+  works: z.array(workSchema),
+  fittings: z.array(fittingSchema),
+})
+
 export const projectSchema = z
   .object({
     schemaVersion: z.literal(SCHEMA_VERSION),
@@ -120,11 +139,12 @@ export const projectSchema = z
     items: z.array(itemSchema),
     works: z.array(workSchema),
     fittings: z.array(fittingSchema),
+    /** Le plan décrit à la racine est celui du niveau principal (version 3). */
+    mainLevel: z.object({ name: z.string(), elevation: mm }),
+    levels: z.array(levelSchema),
   })
   .superRefine((p, ctx) => {
     // Cohérence des références : un fichier abîmé doit être refusé, jamais « réparé » en silence.
-    const nodeIds = new Set(p.nodes.map((n) => n.id))
-    const wallIds = new Set(p.walls.map((w) => w.id))
     const productIds = new Set(p.products.map((pr) => pr.id))
     const dup = (list: { id: string }[], what: string) => {
       const seen = new Set<string>()
@@ -133,24 +153,28 @@ export const projectSchema = z
         seen.add(e.id)
       }
     }
-    dup(p.nodes, 'Nœuds')
-    dup(p.walls, 'Murs')
-    dup(p.openings, 'Ouvertures')
     dup(p.products, 'Produits')
-    dup(p.items, 'Objets')
-    dup(p.works, 'Travaux')
-    dup(p.fittings, 'Points électriques et d’eau')
-    for (const w of p.walls) {
-      if (!nodeIds.has(w.a) || !nodeIds.has(w.b))
-        ctx.addIssue({ code: 'custom', message: `Le mur « ${w.id} » relie un nœud inconnu` })
-    }
-    for (const o of p.openings) {
-      if (!wallIds.has(o.wallId))
-        ctx.addIssue({ code: 'custom', message: `L'ouverture « ${o.id} » est sur un mur inconnu` })
-    }
-    for (const i of p.items) {
-      if (!productIds.has(i.productId))
-        ctx.addIssue({ code: 'custom', message: `L'objet « ${i.id} » renvoie à un produit inconnu` })
+    dup(p.levels, 'Niveaux')
+    if (p.levels.some((l) => l.id === MAIN_LEVEL_ID)) ctx.addIssue({ code: 'custom', message: `Niveaux : l'identifiant « ${MAIN_LEVEL_ID} » est réservé au niveau principal` })
+    const plans = [{ where: '', plan: p }, ...p.levels.map((l) => ({ where: ` (niveau « ${l.name} »)`, plan: l }))]
+    for (const { where, plan } of plans) {
+      const nodeIds = new Set(plan.nodes.map((n) => n.id))
+      const wallIds = new Set(plan.walls.map((w) => w.id))
+      dup(plan.nodes, `Nœuds${where}`)
+      dup(plan.walls, `Murs${where}`)
+      dup(plan.openings, `Ouvertures${where}`)
+      dup(plan.items, `Objets${where}`)
+      dup(plan.works, `Travaux${where}`)
+      dup(plan.fittings, `Points électriques et d’eau${where}`)
+      for (const w of plan.walls) {
+        if (!nodeIds.has(w.a) || !nodeIds.has(w.b)) ctx.addIssue({ code: 'custom', message: `Le mur « ${w.id} »${where} relie un nœud inconnu` })
+      }
+      for (const o of plan.openings) {
+        if (!wallIds.has(o.wallId)) ctx.addIssue({ code: 'custom', message: `L'ouverture « ${o.id} »${where} est sur un mur inconnu` })
+      }
+      for (const i of plan.items) {
+        if (!productIds.has(i.productId)) ctx.addIssue({ code: 'custom', message: `L'objet « ${i.id} »${where} renvoie à un produit inconnu` })
+      }
     }
   })
 
@@ -167,6 +191,13 @@ export type FittingKind = Fitting['kind']
 export type WallStatus = Wall['status']
 export type WallStructure = Wall['structure']
 
+export type Level = z.infer<typeof levelSchema>
+
+/** Identifiant réservé du niveau principal, dont le plan est à la racine du projet. */
+export const MAIN_LEVEL_ID = 'main'
+/** Nom du niveau principal d'un projet nouveau ou migré ; modifiable. */
+export const MAIN_LEVEL_NAME = 'Niveau principal'
+
 export const PROJECT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 export type ParseResult = { ok: true; project: Project } | { ok: false; errors: string[] }
@@ -178,6 +209,8 @@ export type ParseResult = { ok: true; project: Project } | { ok: false; errors: 
 const MIGRATIONS: Record<number, (p: Record<string, unknown>) => Record<string, unknown>> = {
   // 1 → 2 : points électriques et d'eau, aucun au départ.
   1: (p) => ({ ...p, schemaVersion: 2, fittings: [] }),
+  // 2 → 3 : plusieurs niveaux ; le plan existant devient le niveau principal, à la hauteur 0.
+  2: (p) => ({ ...p, schemaVersion: 3, mainLevel: { name: MAIN_LEVEL_NAME, elevation: 0 }, levels: [] }),
 }
 
 /** Fait passer un projet lu d'une version antérieure à la version actuelle ; le reste est laissé tel quel. */
@@ -216,5 +249,7 @@ export function createEmptyProject(id: string, name: string, now: string): Proje
     items: [],
     works: [],
     fittings: [],
+    mainLevel: { name: MAIN_LEVEL_NAME, elevation: 0 },
+    levels: [],
   }
 }

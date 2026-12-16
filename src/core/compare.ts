@@ -2,7 +2,8 @@
  * Comparaison de variantes chiffrées (docs/ETAPES.md, étape 9) : chaque variante est un projet, vu dans son état
  * « Projet ». Calcul pur, dérivé des projets : rien n'est stocké.
  */
-import { computeBudget, UNIT_LABELS } from './costs'
+import { UNIT_LABELS } from './costs'
+import { computeProjectBudget, levelViews } from './levels'
 import { computeRooms } from './rooms'
 import type { Project } from './schema'
 
@@ -41,21 +42,27 @@ export function compareProjects(projects: Project[]): Comparison {
   const columns: VariantColumn[] = []
   const rows = new Map<string, CompareRow>()
   projects.forEach((p, i) => {
-    const rooms = computeRooms(p, 'project')
-    const b = computeBudget(p)
+    // Tous les niveaux comptent ; avec plusieurs niveaux, chaque pièce porte le nom de son niveau.
+    const views = levelViews(p)
+    const multi = views.length > 1
+    const rooms = views.flatMap(({ level, view }) =>
+      computeRooms(view, 'project').map((r) => ({ name: `${multi ? `${level.name} · ` : ''}${r.label?.name || 'Pièce sans nom'}`, area: r.area })),
+    )
+    const walls = views.flatMap(({ view }) => view.walls)
+    const b = computeProjectBudget(p)
     columns.push({
       id: p.id,
       name: p.name,
-      rooms: rooms.map((r) => ({ name: r.label?.name || 'Pièce sans nom', area: r.area })),
+      rooms,
       totalArea: rooms.reduce((s, r) => s + r.area, 0),
-      demolishedWalls: p.walls.filter((w) => w.status === 'demolished').length,
-      newWalls: p.walls.filter((w) => w.status === 'new').length,
+      demolishedWalls: walls.filter((w) => w.status === 'demolished').length,
+      newWalls: walls.filter((w) => w.status === 'new').length,
       furniture: b.furniture,
       works: b.works,
       total: b.total,
       missingCount: b.missingCount,
     })
-    for (const l of b.lines) {
+    for (const l of b.levels.flatMap((x) => x.budget.lines)) {
       // Les points électriques et d'eau sont des travaux.
       const kind = l.kind === 'furniture' ? 'furniture' : 'work'
       const label = l.kind === 'work' ? l.work.label : l.label

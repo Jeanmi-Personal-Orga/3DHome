@@ -78,7 +78,7 @@ describe('API des projets', () => {
 })
 
 describe('migration', () => {
-  it('un fichier de la version 1 s’ouvre en version 2 ; au premier enregistrement, l’original reste dans les versions', async () => {
+  it('un fichier de la version 1 s’ouvre dans la version actuelle ; au premier enregistrement, l’original reste dans les versions', async () => {
     await mkdir(join(dir, 'projects'), { recursive: true })
     await writeFile(join(dir, 'projects', 'appartement-test.json'), JSON.stringify(fixtureV1))
     const opened = await (await app.request('/api/projects/appartement-test', { headers: local })).json()

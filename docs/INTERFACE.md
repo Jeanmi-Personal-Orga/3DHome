@@ -13,7 +13,7 @@ Sur chaque projet : Ouvrir, Dupliquer (« … (copie) »), Exporter (un fichier 
 Une variante est un projet : on duplique un projet, on renomme la copie (« Cuisine ouverte ») et on la modifie. Sur l'accueil, une case « Comparer » sur chaque projet ; avec 2 à 4 projets cochés, « Comparer » ouvre l'écran de comparaison (`#/comparer/<id>,<id>`), en lecture seule :
 
 - une colonne par variante, dans l'ordre où elles ont été cochées, avec « Ouvrir » ;
-- le plan de chaque variante dans son état Projet, la surface totale et celle de chaque pièce, le nombre de murs cassés et ajoutés ;
+- le plan de chaque variante dans son état Projet (un plan par niveau), la surface totale et celle de chaque pièce (précédée du nom de son niveau s'il y en a plusieurs), le nombre de murs cassés et ajoutés ; budget et total comptent tous les niveaux ;
 - les lignes de budget alignées par libellé : montant et quantité, « à renseigner » pour un prix inconnu, « — » si la ligne n'existe pas dans la variante ; sous-totaux, total (« Provisoire » s'il manque des prix) ;
 - l'écart de chaque total avec la première variante, marqué « provisoire » si un des deux totaux l'est ;
 - « Le moins cher » sur la variante au total le plus bas, seulement si tous les totaux sont complets et différents ; sinon une phrase invite à renseigner les prix ;
@@ -23,7 +23,7 @@ Une variante est un projet : on duplique un projet, on renomme la copie (« Cuis
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ ← Projet   Annuler Rétablir   [Existant|Projet]  [2D|3D|2D+3D]│
+│ ← Projet [Niveau ▾] Annuler Rétablir [Existant|Projet] [2D|3D|2D+3D]│
 ├────────┬───────────────────────────────────────┬─────────────┤
 │ Outils │                                       │ Propriétés  │
 │   ou   │            Plan / Vue 3D              │     ou      │
@@ -33,13 +33,17 @@ Une variante est un projet : on duplique un projet, on renomme la copie (« Cuis
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Le total reste visible en permanence. À chaque changement de prix, afficher brièvement l'écart (« +100 € »).
+Le total reste visible en permanence : celui du logement entier, tous niveaux. À chaque changement de prix, afficher brièvement l'écart (« +100 € »). Avec plusieurs niveaux, la surface est précédée du nom du niveau affiché.
+
+Le menu « Niveau affiché », à côté du nom du projet, passe d'un niveau à l'autre (du plus haut au plus bas) ; Page précédente et Page suivante montent ou descendent d'un niveau. Changer de niveau efface la sélection et n'entre pas dans l'historique ; Annuler ramène au niveau du changement annulé.
 
 La vue Existant est en lecture seule une fois qu'un mur a été démoli ou ajouté ; un message propose de passer en vue Projet. Les meubles posés n'apparaissent que dans la vue Projet.
 
 ## Panneau de gauche
 
-Trois sections repliables, **Outils**, **Électricité et eau** et **Catalogue**. Dans le catalogue, chaque catégorie (ensembles, pièces, « Mes produits ») se replie aussi ; une recherche ouvre les catégories qui ont des résultats. L'état ouvert ou fermé est une préférence d'affichage, gardée par le navigateur et non dans le projet. Les raccourcis clavier des outils restent actifs quand la section Outils est fermée.
+Quatre sections repliables, **Niveaux**, **Outils**, **Électricité et eau** et **Catalogue**. Dans le catalogue, chaque catégorie (ensembles, pièces, « Mes produits ») se replie aussi ; une recherche ouvre les catégories qui ont des résultats. L'état ouvert ou fermé est une préférence d'affichage, gardée par le navigateur et non dans le projet. Les raccourcis clavier des outils restent actifs quand la section Outils est fermée.
+
+**Niveaux** (fermée par défaut, avec le nombre de niveaux) : la liste des niveaux du plus haut au plus bas, avec la hauteur de leur sol ; un clic affiche le niveau. « + Ajouter un niveau » en crée un vide au-dessus du plus haut et l'affiche. Sous « Niveau affiché » : son nom, la hauteur de son sol (négative pour un sous-sol), « Reprendre les murs de « … » » sur un niveau sans murs qui a un niveau en dessous, et « Supprimer » (sauf le niveau principal ; confirmation si le niveau n'est pas vide, annulable).
 
 Choisir un objet ou un ensemble du catalogue active la pose : un aperçu suit le curseur, accroché comme il le sera ; un clic pose, Échap annule. Poser un meuble passe en vue Projet.
 
@@ -86,6 +90,7 @@ Sur le plan, en haut à droite : zoomer, dézoomer, recentrer, un bouton qui aff
 | Point d'eau | Carré avec son repère (E, Év) |
 | Point à créer | Bleu |
 | Point déposé | Rouge, en pointillés, barré |
+| Niveau du dessous | Murs gris clair transparents, sous le plan ; bouton « niveaux » à côté du quadrillage pour les masquer |
 
 Ne jamais compter sur la couleur seule.
 
@@ -111,12 +116,13 @@ Ne jamais compter sur la couleur seule.
 
 **Importer une liste (CSV)** : sous le catalogue, avec un lien « Modèle à remplir » qui télécharge un fichier prêt pour Excel. Le fichier choisi ouvre un aperçu : nombre de produits à ajouter, produits déjà présents ignorés, lignes à corriger avec leur numéro et la raison, tableau des produits (dimensions, prix ou « à renseigner »). « Ajouter N produits » les range dans « Mes produits » en une seule opération ; « Annuler » ou Échap ne change rien. Un fichier sans les colonnes obligatoires est refusé par un message.
 
-**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
+**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Avec plusieurs niveaux, le titre nomme le niveau affiché, son total devient « Total du niveau », et une partie « Logement entier » donne le total de chaque niveau (un clic l'affiche) et le total du logement ; l'export CSV contient tous les niveaux. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
 
 ## Imprimer et capturer
 
-- « Imprimer », dans la barre du haut, ouvre un aperçu en pages A4 paysage : le plan de la vue affichée (Existant ou Projet) avec les pièces, leurs surfaces et un quadrillage de 1 m, puis le budget (lignes, sous-totaux, total ou total provisoire). « Imprimer » ouvre la fenêtre d'impression du navigateur (on peut y choisir « Enregistrer en PDF ») ; « Fermer » revient au plan, sans rien changer au projet.
+- « Imprimer », dans la barre du haut, ouvre un aperçu en pages A4 paysage : le plan de la vue affichée (Existant ou Projet) avec les pièces, leurs surfaces et un quadrillage de 1 m, puis le budget (lignes, sous-totaux, total ou total provisoire). Avec plusieurs niveaux : un plan par niveau, du plus bas au plus haut, puis le budget de chaque niveau et le total du logement. « Imprimer » ouvre la fenêtre d'impression du navigateur (on peut y choisir « Enregistrer en PDF ») ; « Fermer » revient au plan, sans rien changer au projet.
 - « Capture », dans la barre de la vue 3D, enregistre l'image affichée en PNG (`<nom du projet> - 3D.png`).
+- Vue 3D à plusieurs niveaux : les niveaux du dessous apparaissent sous le niveau affiché ; ceux du dessus seulement si « Afficher les niveaux au-dessus » est cochée (préférence du navigateur). Seul le niveau affiché réagit aux clics.
 
 ## États à prévoir
 

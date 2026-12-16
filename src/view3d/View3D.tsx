@@ -2,7 +2,7 @@
  * Vue 3D, entièrement dérivée du projet (CLAUDE.md, règle 1) : rien n'y est stocké.
  * Vue d'ensemble (tourner, zoomer, déplacer) et vue intérieure à hauteur d'œil (1,60 m).
  */
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Component, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
@@ -16,6 +16,8 @@ import { FITTINGS } from '../core/fittings'
 import { itemParts, type Tone } from '../core/furniture3d'
 import { useEditorStore } from '../store/editorStore'
 import { useProjectStore } from '../store/projectStore'
+import { getLevel, levelViews } from '../core/levels'
+import { usePreference } from '../ui/usePreference'
 
 /** Hauteur des yeux en vue intérieure (docs/SPEC.md). */
 export const EYE_HEIGHT = 1600
@@ -68,9 +70,15 @@ export function View3D() {
   const hideNearWalls = useEditorStore((s) => s.hideNearWalls)
   const view = useEditorStore((s) => s.view)
   const layout = useEditorStore((s) => s.layout)
-  const hasWalls = useProjectStore((s) => !!s.project && wallsOfView(s.project, view).length > 0)
+  // Un niveau encore vide s'affiche quand même en 3D si un autre niveau a des murs : on voit où on construit.
+  const hasWalls = useProjectStore((s) => !!s.doc && levelViews(s.doc).some(({ view: v }) => wallsOfView(v, view).length > 0))
   const hasBackground = useProjectStore((s) => !!s.project?.background)
   const { setCamera, setHideNearWalls } = useEditorStore.getState()
+  const [showUpper, setShowUpper] = usePreference('3d:upper-levels', false)
+  const hasUpper = useProjectStore((s) => {
+    const base = s.doc && getLevel(s.doc, s.levelId)
+    return !!base && !!s.doc && [s.doc.mainLevel.elevation, ...s.doc.levels.map((l) => l.elevation)].some((e) => e > base.elevation)
+  })
   if (!supported) return <Unavailable />
   if (!hasWalls)
     return (
@@ -134,6 +142,12 @@ export function View3D() {
             Masquer les murs devant la caméra
           </label>
         )}
+        {hasUpper && (
+          <label className="check">
+            <input type="checkbox" checked={showUpper} onChange={(e) => setShowUpper(e.target.checked)} data-testid="show-upper-levels" />
+            Afficher les niveaux au-dessus
+          </label>
+        )}
       </div>
       <p className="view3d-help">
         {camera.kind === 'orbit'
@@ -141,13 +155,13 @@ export function View3D() {
           : 'Glisser : regarder autour · Flèches ou ZQSD : avancer et tourner · Échap : vue d’ensemble'}
       </p>
       <Guard>
-        <Scene />
+        <Scene showUpper={showUpper} />
       </Guard>
     </div>
   )
 }
 
-function Scene() {
+function Scene({ showUpper }: { showUpper: boolean }) {
   const project = useProjectStore((s) => s.project)!
   const camera = useEditorStore((s) => s.camera)
   const down = useRef<{ x: number; y: number } | null>(null)
@@ -169,9 +183,36 @@ function Scene() {
       <directionalLight position={[6, 14, 9]} intensity={1.6} />
       <directionalLight position={[-8, 6, -6]} intensity={0.6} />
       <Model project={project} />
+      <OtherLevels showUpper={showUpper} />
       {camera.kind === 'orbit' ? <OrbitView project={project} /> : <InsideView at={camera.at} />}
       <CaptureBridge />
     </Canvas>
+  )
+}
+
+/**
+ * Les autres niveaux, à leur hauteur par rapport au niveau affiché (qui reste à 0 : caméras et vue intérieure
+ * ne changent pas). Ceux du dessus cachent le niveau affiché : masqués sauf demande.
+ */
+function OtherLevels({ showUpper }: { showUpper: boolean }) {
+  const doc = useProjectStore((s) => s.doc)!
+  const levelId = useProjectStore((s) => s.levelId)
+  const others = useMemo(() => {
+    const base = getLevel(doc, levelId)?.elevation ?? 0
+    return levelViews(doc)
+      .filter(({ level }) => level.id !== levelId)
+      .map(({ level, view }) => ({ level, view, dy: (level.elevation - base) / 1000 }))
+  }, [doc, levelId])
+  return (
+    <ActiveLevel.Provider value={false}>
+      {others
+        .filter((o) => showUpper || o.dy < 0)
+        .map(({ level, view, dy }) => (
+          <group key={level.id} position={[0, dy, 0]} userData={{ levelId: level.id }}>
+            <Model project={view} />
+          </group>
+        ))}
+    </ActiveLevel.Provider>
   )
 }
 
@@ -371,7 +412,9 @@ function Model({ project }: { project: Project }) {
   const view = useEditorStore((s) => s.view)
   const solids = useMemo(() => computeSolids(project, view), [project, view])
   const rooms = useMemo(() => computeRooms(project, view), [project, view])
-  const selection = useEditorStore((s) => s.selection)
+  const active = useContext(ActiveLevel)
+  const current = useEditorStore((s) => s.selection)
+  const selection = active ? current : null
   const materials = useMemo(
     (): Materials => ({
       side: new THREE.MeshStandardMaterial({ color: COLORS.wallSide, roughness: 0.9 }),
@@ -433,6 +476,12 @@ function buildGeometry(sides: number[], caps: number[]): THREE.BufferGeometry {
 /** Un clic n'est pris en compte que si la souris n'a presque pas bougé (sinon c'est un glisser). */
 const isClick = (e: ThreeEvent<MouseEvent>) => e.delta < 4
 
+/**
+ * Niveau affiché (modifiable) ou autre niveau, montré pour situer l'ensemble : ce dernier ne réagit pas aux clics,
+ * n'a pas de sélection et ses murs ne sont jamais masqués (leurs identifiants sont propres à leur niveau).
+ */
+const ActiveLevel = createContext(true)
+
 type Materials = Record<'side' | 'top' | 'selectedSide' | 'selectedTop' | 'floor' | 'selectedFloor' | 'glass' | 'selectedGlass', THREE.MeshStandardMaterial>
 
 function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; selected: boolean; materials: Materials; color: string | null }) {
@@ -451,8 +500,9 @@ function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; sel
   // Couleur propre au mur : un matériau à lui, libéré avec lui.
   const own = useMemo(() => (color ? new THREE.MeshStandardMaterial({ color, roughness: 0.9 }) : null), [color])
   useEffect(() => () => own?.dispose(), [own])
+  const active = useContext(ActiveLevel)
   useFrame(() => {
-    if (ref.current) ref.current.visible = !hiddenWalls.has(solid.wallId)
+    if (ref.current) ref.current.visible = !active || !hiddenWalls.has(solid.wallId)
   })
   return (
     <mesh
@@ -461,7 +511,7 @@ function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; sel
       material={selected ? [materials.selectedSide, materials.selectedTop] : [own ?? materials.side, materials.top]}
       userData={{ wallId: solid.wallId }}
       onClick={(e) => {
-        if (!isClick(e) || !ref.current?.visible) return
+        if (!active || !isClick(e) || !ref.current?.visible) return
         e.stopPropagation()
         useEditorStore.getState().select({ kind: 'wall', id: solid.wallId })
       }}
@@ -470,6 +520,7 @@ function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; sel
 }
 
 function PaneMesh({ pane, material }: { pane: Pane; material: THREE.Material }) {
+  const active = useContext(ActiveLevel)
   const geometry = useMemo(() => {
     const a = toWorld(pane.from, pane.bottom)
     const b = toWorld(pane.to, pane.bottom)
@@ -486,7 +537,7 @@ function PaneMesh({ pane, material }: { pane: Pane; material: THREE.Material }) 
       geometry={geometry}
       material={material}
       onClick={(e) => {
-        if (!isClick(e)) return
+        if (!active || !isClick(e)) return
         e.stopPropagation()
         useEditorStore.getState().select({ kind: 'opening', id: pane.openingId })
       }}
@@ -515,17 +566,19 @@ function Floor({ room, selected, materials, color }: { room: Room; selected: boo
   useEffect(() => () => geometry.dispose(), [geometry])
   const own = useMemo(() => (color ? new THREE.MeshStandardMaterial({ color, roughness: 1 }) : null), [color])
   useEffect(() => () => own?.dispose(), [own])
+  const active = useContext(ActiveLevel)
   const toPlan = (e: ThreeEvent<MouseEvent>): Vec => ({ x: Math.round(e.point.x * 1000), y: Math.round(e.point.z * 1000) })
   return (
     <mesh
       geometry={geometry}
       material={selected ? materials.selectedFloor : (own ?? materials.floor)}
       onClick={(e) => {
-        if (!isClick(e)) return
+        if (!active || !isClick(e)) return
         e.stopPropagation()
         useEditorStore.getState().select({ kind: 'room', key: room.key, at: toPlan(e) })
       }}
       onDoubleClick={(e) => {
+        if (!active) return
         e.stopPropagation()
         useEditorStore.getState().setCamera({ kind: 'inside', at: toPlan(e) })
       }}
@@ -601,6 +654,7 @@ function Furniture({ project, selectedId }: { project: Project; selectedId: stri
  */
 function Fittings({ project, view, selectedId }: { project: Project; view: 'existing' | 'project'; selectedId: string | null }) {
   const kit = useFurnitureKit()
+  const active = useContext(ActiveLevel)
   const shown = project.fittings.filter((f) => (view === 'project' ? f.status !== 'removed' : f.status !== 'new'))
   return (
     <group>
@@ -621,7 +675,7 @@ function Fittings({ project, view, selectedId }: { project: Project; view: 'exis
             position={[x, y, z]}
             scale={[size, light ? size / 2 : size, size]}
             onClick={(e) => {
-              if (!isClick(e)) return
+              if (!active || !isClick(e)) return
               e.stopPropagation()
               useEditorStore.getState().select({ kind: 'fitting', id: f.id })
             }}
@@ -640,13 +694,14 @@ function Fittings({ project, view, selectedId }: { project: Project; view: 'exis
 function FurnitureMesh({ item, product, selected, kit }: { item: Item; product: Product; selected: boolean; kit: FurnitureKit }) {
   const parts = useMemo(() => itemParts(product.category, product.width, product.depth, product.height), [product.category, product.width, product.depth, product.height])
   const [x, y, z] = toWorld(item, item.elevation)
+  const active = useContext(ActiveLevel)
   return (
     <group
       position={[x, y, z]}
       rotation={[0, (-item.rotation * Math.PI) / 180, 0]}
       userData={{ itemId: item.id }}
       onClick={(e) => {
-        if (!isClick(e)) return
+        if (!active || !isClick(e)) return
         e.stopPropagation()
         useEditorStore.getState().select({ kind: 'item', id: item.id })
       }}

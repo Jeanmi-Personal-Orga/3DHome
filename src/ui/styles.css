@@ -386,3 +386,17 @@ p { margin: 0; }
   /* Le total n'est imprimé qu'une fois, à la fin (et non en bas de chaque page) ; l'en-tête des variantes, lui, se répète. */
   .compare-table tfoot { display: table-row-group; }
 }
+
+/* Niveaux (étape 11) */
+.plan .level-below path { fill: #8d96a0; fill-opacity: 0.28; stroke: #8d96a0; stroke-opacity: 0.5; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.levels .level-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: var(--s-sm); }
+.levels .level-list .tool { gap: 8px; }
+.levels .level-elevation { margin-left: auto; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.levels .tool[aria-pressed='true'] .level-elevation { color: #e3ece8; }
+.levels .level-current { margin: 14px 0 6px; font-size: 13px; }
+.levels > .btn { width: 100%; margin-top: 6px; }
+.level-select { height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); font: inherit; color: var(--ink); max-width: 180px; }
+.budget-home { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
+.print-level-budget h2 { font-size: 14px; margin: 12px 0 4px; }
+.print-home-total { margin-top: 12px; }
+.compare-level { margin: 6px 0 2px; font-size: 12px; font-weight: 600; color: var(--text-3); }

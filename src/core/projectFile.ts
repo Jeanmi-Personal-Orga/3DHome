@@ -27,9 +27,9 @@ const fileSchema = z.object({
   images: z.array(z.object({ id: z.string().min(1).max(64), data: z.string() })),
 })
 
-/** Images utilisées par le projet : image de fond et photos des produits, sans doublon. */
+/** Images utilisées par le projet : image de fond de chaque niveau et photos des produits, sans doublon. */
 export function projectImageIds(p: Project): string[] {
-  const ids = [p.background?.imageId, ...p.products.map((x) => x.imageId)].filter((x): x is string => !!x)
+  const ids = [p.background?.imageId, ...p.levels.map((l) => l.background?.imageId), ...p.products.map((x) => x.imageId)].filter((x): x is string => !!x)
   return [...new Set(ids)]
 }
 
@@ -54,9 +54,11 @@ export function parseProjectFile(data: unknown): ProjectFileResult {
 /** Remplace les identifiants d'images (quand une image importée a dû changer d'identifiant). */
 export function remapImages(p: Project, map: ReadonlyMap<string, string>): Project {
   const to = (id: string) => map.get(id) ?? id
+  const bg = (b: Project['background']) => (b ? { ...b, imageId: to(b.imageId) } : null)
   return {
     ...p,
-    background: p.background ? { ...p.background, imageId: to(p.background.imageId) } : null,
+    background: bg(p.background),
+    levels: p.levels.map((l) => ({ ...l, background: bg(l.background) })),
     products: p.products.map((x) => (x.imageId ? { ...x, imageId: to(x.imageId) } : x)),
   }
 }

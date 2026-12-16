@@ -13,6 +13,8 @@ import { ProductImport } from './ProductImport'
 import { ShopLinks } from './ShopLinks'
 import { ROOM_SEARCH } from '../core/shops'
 import { WallTracing } from './WallTracing'
+import { LevelsSection } from './LevelsSection'
+import { useProjectStore } from '../store/projectStore'
 
 export const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: 'select', label: 'Sélection', key: 'V' },
@@ -44,6 +46,7 @@ function Section({
   children,
   count,
   forceOpen = false,
+  lazy = false,
 }: {
   id: string
   title: string
@@ -53,6 +56,8 @@ function Section({
   count?: number
   /** Pendant une recherche, les catégories qui ont des résultats s'ouvrent. */
   forceOpen?: boolean
+  /** Contenu construit seulement quand la section est ouverte : ses champs n'existent pas, même cachés, quand elle est fermée. */
+  lazy?: boolean
 }) {
   const [stored, setOpen] = usePreference(`sidebar:${id}`, initial)
   const open = stored || forceOpen
@@ -67,7 +72,7 @@ function Section({
         {count !== undefined && <span className="fold-count">{count}</span>}
       </button>
       <div id={bodyId} className="fold-body" hidden={!open}>
-        {children}
+        {open || !lazy ? children : null}
       </div>
     </section>
   )
@@ -85,6 +90,7 @@ export function Sidebar({ project }: { project: Project }) {
   const placing = useEditorStore((s) => s.placing)
   const fittingKind = useEditorStore((s) => s.fittingKind)
   const { setTool, startPlacing, setFittingKind } = useEditorStore.getState()
+  const levelCount = useProjectStore((s) => (s.doc ? s.doc.levels.length + 1 : 1))
   const [query, setQuery] = useState('')
   const q = fold(query.trim())
   const match = (name: string) => !q || fold(name).includes(q)
@@ -105,6 +111,9 @@ export function Sidebar({ project }: { project: Project }) {
 
   return (
     <nav className="sidebar" aria-label="Outils et catalogue">
+      <Section id="levels" title="Niveaux" level="main" initial={false} count={levelCount} lazy>
+        <LevelsSection />
+      </Section>
       <Section id="tools" title="Outils" level="main" initial>
         <div className="fold-list">
           {TOOLS.map((t) => (

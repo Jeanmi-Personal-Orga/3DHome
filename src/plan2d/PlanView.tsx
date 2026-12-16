@@ -22,6 +22,7 @@ import { useChoicePreference, usePreference } from '../ui/usePreference'
 import { addFitting, fittingsOfView, moveFitting, placeOnWall } from '../core/fittings'
 import { FittingShape } from './FittingShape'
 import { DEFAULT_GRID_STEP, GRID_LABELS, GRID_STEPS, gridLines } from './grid'
+import { levelBelow, levelView } from '../core/levels'
 
 type View = { scale: number; ox: number; oy: number } // px par mm, décalage en px
 const SNAP_PX = 10
@@ -92,6 +93,18 @@ export function PlanView() {
   // Quadrillage de 1 m : préférence d'affichage, hors projet et hors historique.
   const [grid, setGrid] = usePreference('plan:grid', true)
   const [gridStep, setGridStep] = useChoicePreference('plan:grid-step', GRID_STEPS, DEFAULT_GRID_STEP)
+  // Niveau du dessous en transparence, pour tracer par-dessus : murs de son état Projet (ce qui sera réellement dessous).
+  const [showBelow, setShowBelow] = usePreference('plan:level-below', true)
+  const doc = useProjectStore((s) => s.doc)
+  const levelId = useProjectStore((s) => s.levelId)
+  const below = useMemo(() => (doc ? levelBelow(doc, levelId) : undefined), [doc, levelId])
+  const belowShapes = useMemo(() => {
+    if (!doc || !below) return null
+    const v = levelView(doc, below.id)
+    const ids = new Set(wallsOfView(v, 'project').map((w) => w.id))
+    const o = computeOutlines(v, (w) => ids.has(w.id))
+    return [...o.walls.values(), ...o.hubs]
+  }, [doc, below])
 
   const bg = project.background
   const imageUrl = bg ? `/api/images/${bg.imageId}` : null
@@ -587,6 +600,14 @@ export function PlanView() {
             />
           )}
 
+          {showBelow && belowShapes && (
+            <g className="level-below" pointerEvents="none" data-testid="level-below">
+              {belowShapes.map((poly, i) => (
+                <path key={i} d={toPath(poly)} />
+              ))}
+            </g>
+          )}
+
           {/* Pièces */}
           <g>
             {rooms.map((r) => (
@@ -895,6 +916,22 @@ export function PlanView() {
             </option>
           ))}
         </select>
+        {below && (
+          <button
+            className="btn grid-toggle"
+            type="button"
+            aria-pressed={showBelow}
+            aria-label={showBelow ? `Masquer le niveau du dessous (${below.name})` : `Afficher le niveau du dessous (${below.name}) en transparence`}
+            title={showBelow ? `Masquer le niveau du dessous (${below.name})` : `Afficher le niveau du dessous (${below.name}) en transparence`}
+            onClick={() => setShowBelow(!showBelow)}
+            data-testid="level-below-toggle"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M10 3l7 4-7 4-7-4z" />
+              <path d="M3 11l7 4 7-4" strokeDasharray={showBelow ? undefined : '2 2'} />
+            </svg>
+          </button>
+        )}
       </div>
 
       {project.walls.length === 0 && !draftFrom && !bg && (

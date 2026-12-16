@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
-import { computeBudget, hasWallChanges } from './core/costs'
+import { hasWallChanges } from './core/costs'
+import { adjacentLevel, computeProjectBudget, levelList, levelViews } from './core/levels'
 import { formatArea, formatMoney, formatMoneyDelta, moneyToInput, parseMoney } from './core/format'
 import { deleteItem, duplicateItem, rotateItem } from './core/furniture'
 import { deleteOpening } from './core/openings'
@@ -85,7 +86,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
         useProjectStore.getState().load(p)
         markLoaded(p)
         // Un projet déjà commencé s'ouvre sur la vue Projet.
-        useEditorStore.getState().setView(hasWallChanges(p) ? 'project' : 'existing')
+        useEditorStore.getState().setView(levelViews(p).some(({ view }) => hasWallChanges(view)) ? 'project' : 'existing')
       })
       .catch((e: unknown) => {
         if (cancelled) return
@@ -145,7 +146,13 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
   const canUndo = useStore(useProjectStore.temporal, (s) => s.pastStates.length > 0)
   const canRedo = useStore(useProjectStore.temporal, (s) => s.futureStates.length > 0)
   const apply = useProjectStore((s) => s.apply)
+  const doc = useProjectStore((s) => s.doc)!
+  const levelId = useProjectStore((s) => s.levelId)
+  const levels = levelList(doc)
   const save = useSaveStatus((s) => s.status)
+
+  // Autre niveau (choisi, ou ramené par Annuler) : la sélection ne vaut plus.
+  useEffect(() => select(null), [levelId, select])
 
   // Raccourcis globaux, inactifs pendant la saisie dans un champ.
   useEffect(() => {
@@ -175,6 +182,13 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         return
       }
       if (mod || e.altKey) return
+      if (e.key === 'PageUp' || e.key === 'PageDown') {
+        const ps = useProjectStore.getState()
+        const next = ps.doc && adjacentLevel(ps.doc, ps.levelId, e.key === 'PageUp' ? 1 : -1)
+        if (next) ps.setLevel(next.id)
+        e.preventDefault()
+        return
+      }
       if (k === 'r' && item) {
         const r = useProjectStore.getState().apply((p) => rotateItem(p, item, 90))
         if (!r.ok) notify(r.reason)
@@ -199,7 +213,8 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
 
   const rooms = useMemo(() => computeRooms(project, view), [project, view])
   const totalArea = rooms.reduce((s, r) => s + r.area, 0)
-  const budget = useMemo(() => computeBudget(project), [project])
+  // La barre d'état montre le total du logement entier, tous niveaux.
+  const budget = useMemo(() => computeProjectBudget(doc), [doc])
   const locked = view === 'existing' && hasWallChanges(project)
 
   // À chaque changement du total, afficher brièvement l'écart (« +100 € »).
@@ -229,7 +244,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
   }, [selectionExists, select])
 
   const download = () => {
-    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `${project.id}.json`
@@ -246,6 +261,20 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
         <span className="title" data-testid="project-name">
           {project.name}
         </span>
+        <select
+          className="level-select"
+          aria-label="Niveau affiché"
+          title="Niveau affiché (Page précédente / Page suivante)"
+          value={levelId}
+          onChange={(e) => useProjectStore.getState().setLevel(e.target.value)}
+          data-testid="level-select"
+        >
+          {[...levels].reverse().map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
         <button className="btn" type="button" onClick={history.undo} disabled={!canUndo} title="Ctrl+Z">
           Annuler
         </button>
@@ -273,7 +302,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
       </header>
 
       <Sidebar project={project} />
-      {printing && <PrintSheet project={project} view={view} onClose={() => setPrinting(false)} />}
+      {printing && <PrintSheet doc={doc} view={view} onClose={() => setPrinting(false)} />}
 
       <main className={`workspace layout-${layout}`}>
         {locked && (
@@ -304,7 +333,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
           </button>
         </div>
         {panelTab === 'budget' ? (
-          <BudgetPanel project={project} />
+          <BudgetPanel project={project} doc={doc} />
         ) : selectedWall ? (
           <WallProperties wall={selectedWall} />
         ) : selectedOpening ? (
@@ -343,7 +372,7 @@ function EditorScreen({ project, onBack }: { project: Project; onBack: () => voi
           </span>
         )}
         <span data-testid="total-area">
-          Surface {formatArea(totalArea)} · {rooms.length} pièce{rooms.length > 1 ? 's' : ''}
+          {levels.length > 1 && <>{levels.find((l) => l.id === levelId)?.name} · </>}Surface {formatArea(totalArea)} · {rooms.length} pièce{rooms.length > 1 ? 's' : ''}
         </span>
         <span className="status-total" data-testid="status-total">
           {budget.missingCount > 0 ? 'Total provisoire' : 'Total'} <strong>{formatMoney(budget.total)}</strong>

@@ -22,7 +22,7 @@ const stamp = (p: Project): Project => ({ ...p, updatedAt: new Date().toISOStrin
 
 async function saveNow(): Promise<void> {
   if (inFlight) await inFlight
-  const project = useProjectStore.getState().project
+  const project = useProjectStore.getState().doc
   if (!project || project === lastSaved) return
   setStatus({ kind: 'saving' })
   inFlight = (async () => {
@@ -30,14 +30,14 @@ async function saveNow(): Promise<void> {
       await api.save(stamp(project))
       lastSaved = project
       // D'autres changements ont pu arriver pendant l'envoi.
-      setStatus(useProjectStore.getState().project === project ? { kind: 'saved' } : { kind: 'pending' })
+      setStatus(useProjectStore.getState().doc === project ? { kind: 'saved' } : { kind: 'pending' })
     } catch (e) {
       setStatus({ kind: 'error', message: e instanceof ApiError ? e.message : 'Enregistrement impossible.' })
     }
   })()
   await inFlight
   inFlight = null
-  if (useProjectStore.getState().project !== lastSaved && useSaveStatus.getState().status.kind === 'pending') schedule()
+  if (useProjectStore.getState().doc !== lastSaved && useSaveStatus.getState().status.kind === 'pending') schedule()
 }
 
 function schedule() {
@@ -61,21 +61,21 @@ export function retrySave() {
 }
 
 export function hasUnsavedChanges(): boolean {
-  const p = useProjectStore.getState().project
+  const p = useProjectStore.getState().doc
   return !!p && p !== lastSaved
 }
 
 /** Dernière chance : la page se ferme alors qu'il reste des changements. */
 export function flushOnExit() {
-  const p = useProjectStore.getState().project
+  const p = useProjectStore.getState().doc
   if (!p || p === lastSaved) return
   void api.save(stamp(p), true).catch(() => {})
 }
 
 useProjectStore.subscribe((s, prev) => {
-  if (s.project === prev.project || !s.project) return
-  if (prev.project && prev.project.id !== s.project.id) return // changement de projet : géré par markLoaded
-  if (s.project === lastSaved) {
+  if (s.doc === prev.doc || !s.doc) return
+  if (prev.doc && prev.doc.id !== s.doc.id) return // changement de projet : géré par markLoaded
+  if (s.doc === lastSaved) {
     // Annuler jusqu'à l'état déjà enregistré : rien à envoyer.
     if (timer) clearTimeout(timer)
     timer = null

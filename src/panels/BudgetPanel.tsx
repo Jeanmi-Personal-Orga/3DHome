@@ -1,7 +1,8 @@
 /** Budget (docs/SPEC.md § 6, docs/INTERFACE.md « Panneaux ») : tout est recalculé depuis le projet. */
 import { useEffect, useState } from 'react'
 import type { FittingLine } from '../core/fittings'
-import { addWork, budgetCsv, computeBudget, deleteWork, updateWork, UNIT_LABELS, type BudgetLine, type WorkLine } from '../core/costs'
+import { addWork, computeBudget, deleteWork, updateWork, UNIT_LABELS, type BudgetLine, type WorkLine } from '../core/costs'
+import { computeProjectBudget, projectBudgetCsv } from '../core/levels'
 import { formatMoney, moneyToInput, parseMoney } from '../core/format'
 import type { Project, Work } from '../core/schema'
 import { isPriceStale } from '../core/productImport'
@@ -16,15 +17,20 @@ const todayIso = () => {
 
 const missingFirst = <T extends BudgetLine>(lines: T[]) => [...lines].sort((a, b) => (a.amount === null ? 0 : 1) - (b.amount === null ? 0 : 1))
 
-export function BudgetPanel({ project }: { project: Project }) {
+/** `project` : le niveau affiché ; `doc` : le projet complet, pour les sous-totaux par niveau et l'export. */
+export function BudgetPanel({ project, doc }: { project: Project; doc: Project }) {
   const budget = computeBudget(project)
+  const home = computeProjectBudget(doc)
+  const levelId = useProjectStore((s) => s.levelId)
+  const multi = home.levels.length > 1
+  const levelName = home.levels.find((l) => l.level.id === levelId)?.level.name
   const furniture = missingFirst(budget.lines.filter((l) => l.kind === 'furniture'))
   const works = missingFirst(budget.lines.filter((l): l is WorkLine => l.kind === 'work'))
   const fittings = missingFirst(budget.lines.filter((l): l is FittingLine => l.kind === 'fitting'))
   const { notify } = useEditorStore.getState()
 
   const exportCsv = () => {
-    const blob = new Blob([budgetCsv(project, budget)], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([projectBudgetCsv(doc, home)], { type: 'text/csv;charset=utf-8' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `${project.id}-budget.csv`
@@ -34,7 +40,7 @@ export function BudgetPanel({ project }: { project: Project }) {
 
   return (
     <section className="panel-section budget" aria-labelledby="budget-title" data-testid="budget">
-      <h2 id="budget-title">Budget</h2>
+      <h2 id="budget-title">{multi ? `Budget · ${levelName}` : 'Budget'}</h2>
       {budget.missingCount > 0 && (
         <p className="callout callout-warning" data-testid="budget-missing">
           Total provisoire : {budget.missingCount} prix à renseigner.
@@ -128,12 +134,39 @@ export function BudgetPanel({ project }: { project: Project }) {
       </p>
 
       <p className="total">
-        <span>{budget.missingCount > 0 ? 'Total provisoire' : 'Total'}</span>
+        <span>
+          {budget.missingCount > 0 ? 'Total provisoire' : 'Total'}
+          {multi ? ' du niveau' : ''}
+        </span>
         <span data-testid="budget-total">{formatMoney(budget.total)}</span>
       </p>
+      {multi && (
+        <div className="budget-home" data-testid="budget-home">
+          <h3>Logement entier</h3>
+          <ul className="budget-lines">
+            {[...home.levels].reverse().map(({ level, budget: b }) => (
+              <li key={level.id} className={b.missingCount > 0 ? 'missing' : undefined}>
+                <span>
+                  <button type="button" className="line-link" title="Afficher ce niveau" onClick={() => useProjectStore.getState().setLevel(level.id)}>
+                    {level.name}
+                  </button>
+                  {b.missingCount > 0 && <span className="qty"> · {b.missingCount} prix à renseigner</span>}
+                </span>
+                <span className="amount" data-testid={`budget-level-${level.id}`}>
+                  {formatMoney(b.total)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="total">
+            <span>{home.missingCount > 0 ? 'Total provisoire du logement' : 'Total du logement'}</span>
+            <span data-testid="budget-home-total">{formatMoney(home.total)}</span>
+          </p>
+        </div>
+      )}
       <p className="hint">Prix TTC saisis par toi. Le prix par défaut d’une démolition se règle dans les réglages du projet ; ce n’est pas une estimation du marché.</p>
       <button type="button" className="btn" onClick={exportCsv} data-testid="export-csv">
-        Exporter en CSV (Excel)
+        {multi ? 'Exporter tous les niveaux en CSV (Excel)' : 'Exporter en CSV (Excel)'}
       </button>
     </section>
   )

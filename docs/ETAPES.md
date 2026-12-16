@@ -128,6 +128,16 @@ Ajout demandé le 15/12/2026. Placer sur le plan les points électriques (prises
 - [x] Chaque type a son symbole sur le plan (jamais la couleur seule) et apparaît en 3D à sa hauteur
 - [x] Les variantes, l'impression et l'export CSV comptent ces points
 
+## Étape 11 : Plusieurs niveaux
+
+Ajout demandé le 16/12/2026. Décrire un logement sur plusieurs niveaux (étages, sous-sol, mezzanine) : chaque niveau a son plan, son image de fond, ses pièces, ses meubles, ses points et ses travaux ; le catalogue et les réglages sont communs. Nouveau format de projet (version 3) avec migration.
+
+- [x] Un projet de la version 2 (ou 1) s'ouvre sans perte : son plan devient le « Niveau principal », à la hauteur 0
+- [x] On ajoute, renomme, règle la hauteur du sol et supprime un niveau (le niveau principal ne se supprime pas) ; on passe d'un niveau à l'autre sans rien perdre, et annuler fonctionne d'un niveau à l'autre
+- [x] En 2D, le niveau du dessous peut s'afficher en transparence pour tracer par-dessus ; on peut reprendre ses murs comme point de départ d'un niveau vide
+- [x] En 3D, les niveaux sont empilés à leur hauteur ; ceux au-dessus du niveau affiché sont masqués par défaut
+- [x] Le budget montre le niveau affiché, le sous-total de chaque niveau et le total du logement ; la barre d'état, l'export CSV, l'impression et les variantes comptent tous les niveaux
+
 ## Idées pour plus tard
 
-Plusieurs étages, import de modèles GLB personnels, tracé des circuits et des canalisations, détection automatique des noms de pièces et des murs en biais.
+Import de modèles GLB personnels, tracé des circuits et des canalisations, détection automatique des noms de pièces et des murs en biais.
