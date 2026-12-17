@@ -27,13 +27,17 @@ test('revêtements : sol et murs par pièce, faces d’un mur, travaux au m² da
   await page.locator('#room-floor-kind').selectOption({ label: 'Parquet' })
   await expect(page.getByLabel('À poser (travaux)')).toHaveCount(0)
   await expect(page.getByTestId('room-floor-area')).toHaveText('Surface : 29,10 m²')
+  // Le plan 2D prend la teinte du sol.
+  await expect(page.getByTestId('room-floor-fill')).toHaveAttribute('data-color', '#c49a6c')
 
-  // Projet : le Séjour reprend le parquet de l'Existant, puis passe au carrelage à 45,99 €/m².
+  // Projet : le Séjour reprend le parquet de l'Existant (aussi sur le plan), puis passe au carrelage à 45,99 €/m².
   await page.getByRole('button', { name: 'Projet', exact: true }).click()
+  await expect(page.getByTestId('room-floor-fill')).toHaveAttribute('data-color', '#c49a6c')
   await clickPlan(page, 2500, 2000)
   await expect(page.locator('#room-floor-kind option:checked')).toHaveText('Comme l’existant (parquet)')
   await page.locator('#room-floor-kind').selectOption({ label: 'Carrelage' })
   await expect(page.getByTestId('room-floor').getByLabel('À poser (travaux)')).toBeChecked()
+  await expect(page.getByTestId('room-floor-fill')).toHaveAttribute('data-color', '#d8d4cc')
   await page.locator('#room-floor-price').fill('45,99')
   await page.locator('#room-floor-price').press('Enter')
   // 29,10 m² × 45,99 € = 1 338,309 € → 1 338,31 €

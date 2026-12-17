@@ -101,7 +101,7 @@ Ne jamais compter sur la couleur seule.
 
 **Propriétés d'une pièce :** nom, surface, revêtement du « Sol » et des « Murs de la pièce (N faces) » (« Différents selon les murs » s'ils ne sont pas tous pareils).
 
-**Revêtements :** pour chaque surface, « Revêtement » (« Aucun » dans l'Existant ; « Comme l'existant (parquet) » dans le Projet ; puis les matières), « Teinte », et dans le Projet la case « À poser (travaux) », cochée en choisissant une matière, avec « Prix posé, au m² (€) » (vide = à renseigner). En dessous : « Surface : 12,35 m² » et le coût ou « prix à renseigner ». Changer de matière reprend sa teinte par défaut et garde les travaux et le prix. Chaque changement s'annule avec `Ctrl+Z`. En 3D, les sols et les faces prennent leur matière et leur teinte ; sur le plan imprimé, le sol prend sa teinte.
+**Revêtements :** pour chaque surface, « Revêtement » (« Aucun » dans l'Existant ; « Comme l'existant (parquet) » dans le Projet ; puis les matières), « Teinte », et dans le Projet la case « À poser (travaux) », cochée en choisissant une matière, avec « Prix posé, au m² (€) » (vide = à renseigner). En dessous : « Surface : 12,35 m² » et le coût ou « prix à renseigner ». Changer de matière reprend sa teinte par défaut et garde les travaux et le prix. Chaque changement s'annule avec `Ctrl+Z`. En 3D, les sols et les faces prennent leur matière et leur teinte ; sur le plan, à l'écran comme à l'impression, le sol prend sa teinte (légèrement transparente, pour laisser voir le plan de fond).
 
 **Propriétés d'un point électrique ou d'eau :** état, type, hauteur depuis le sol, prix de la création ou de la dépose (vide = à renseigner), « Même prix pour N autres … sans prix », Déposer ou Garder (vue Projet), Supprimer.
 

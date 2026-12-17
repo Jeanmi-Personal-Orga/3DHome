@@ -4,6 +4,7 @@ import { add, cross, dist, leftNormal, normalize, projectOnSegment, scale, sub, 
 import { computeOutlines } from '../core/outline'
 import { formatArea, formatLength, parseLength } from '../core/format'
 import { OPENING_DEFAULTS, addOpening, moveOpening, offsetAlongWall, sideOfWall } from '../core/openings'
+import { shownFloor } from '../core/finishes'
 import { computeRooms, freeEnds, wallsOfView } from '../core/rooms'
 import { pointAtDistance, snapPoint } from '../core/snap'
 import { addWall, getNode, moveNode, openingRange, splitWall } from '../core/walls'
@@ -657,6 +658,14 @@ export function PlanView() {
               ))}
             </g>
           )}
+
+          {/* Sols : teinte du revêtement visible dans la vue (sous la sélection, laisse voir le plan de fond) */}
+          <g pointerEvents="none">
+            {rooms.map((r) => {
+              const floor = shownFloor(project, r, viewKind)
+              return floor ? <path key={r.key} d={toPath(r.polygon)} fill={floor.color} fillOpacity={0.55} data-testid="room-floor-fill" data-color={floor.color} /> : null
+            })}
+          </g>
 
           {/* Pièces */}
           <g>
