@@ -97,7 +97,7 @@ test('électricité et eau : un projet version 1 s’ouvre, on pose, on dépose,
     timeout: 5000,
   })
   const saved = await page.request.get(`/api/projects/${id}`).then((r) => r.json())
-  expect(saved.schemaVersion).toBe(5)
+  expect(saved.schemaVersion).toBe(6)
   expect(saved.fittings.map((f: { kind: string; status: string; price: number }) => [f.kind, f.status, f.price])).toEqual([
     ['socket', 'removed', 3000],
     ['switch', 'new', 8500],

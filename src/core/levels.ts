@@ -3,9 +3,9 @@
  * les autres niveaux dans `levels`. Les opérations d'édition travaillent sur la vue d'un niveau, un `Project`
  * ordinaire dont la racine porte le plan de ce niveau ; `mergeLevel` remet le résultat à sa place.
  */
-import { budgetCsv, cell, computeBudget, euros, qty, UNIT_LABELS, type Budget } from './costs'
+import { budgetCsv, cell, computeBudget, euros, num, qty, UNIT_LABELS, type Budget } from './costs'
 import { nextId } from './ids'
-import { MAIN_LEVEL_ID, type Level, type Project } from './schema'
+import { MAIN_LEVEL_ID, NO_FINISHES, type Level, type Project } from './schema'
 import type { Result } from './walls'
 
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason })
@@ -165,7 +165,7 @@ export function copyWallsFrom(p: Project, levelId: string, fromId: string): Resu
   const target = levelView(p, levelId)
   if (target.walls.length > 0) return fail('Ce niveau a déjà des murs.')
   const from = levelView(p, fromId)
-  const walls = from.walls.filter((w) => w.status !== 'new').map((w) => ({ ...w, status: 'existing' as const, color: null }))
+  const walls = from.walls.filter((w) => w.status !== 'new').map((w) => ({ ...w, status: 'existing' as const, finishes: NO_FINISHES }))
   if (walls.length === 0) return fail('Le niveau du dessous n’a aucun mur.')
   const used = new Set(walls.flatMap((w) => [w.a, w.b]))
   const view: Project = { ...target, nodes: from.nodes.filter((n) => used.has(n.id)), walls }
@@ -205,6 +205,7 @@ export function projectBudgetCsv(p: Project, b: ProjectBudget = computeProjectBu
       if (l.kind === 'work') rows.push([level.name, 'Travaux', l.work.label, qty(l.work.quantity), UNIT_LABELS[l.work.unit], euros(l.work.unitPrice), euros(l.amount), missing(l.amount)])
       if (l.kind === 'fitting') rows.push([level.name, 'Travaux', l.label, qty(l.quantity), 'unité', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
       if (l.kind === 'run') rows.push([level.name, 'Travaux', l.label, qty(l.quantity), 'm', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
+      if (l.kind === 'finish') rows.push([level.name, 'Travaux', l.label, num(l.quantity, 2), 'm²', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
     }
   }
   rows.push([])

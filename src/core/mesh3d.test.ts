@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import fixture from '../../fixtures/appartement-test.json'
 import { dot, normalize, signedArea } from './geometry'
-import { computeSolids, prismTriangles, toWorld, type Prism } from './mesh3d'
+import { computeSolids, hubSurfaces, wallSurfaces, prismTriangles, toWorld, type Prism } from './mesh3d'
 import { addOpening } from './openings'
 import { computeOutlines } from './outline'
 import { createEmptyProject, parseProject, type Project } from './schema'
@@ -130,3 +130,38 @@ describe('repère 3D', () => {
   })
 })
 
+
+describe('surfaces à revêtir', () => {
+  const area = (pos: number[]) => {
+    let s = 0
+    for (let i = 0; i < pos.length; i += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = pos.slice(i, i + 9) as [number, number, number, number, number, number, number, number, number]
+      const u = [bx - ax, by - ay, bz - az]
+      const v = [cx - ax, cy - ay, cz - az]
+      s += Math.hypot(u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!) / 2
+    }
+    return s
+  }
+  it('la face du Séjour de w1 est à part, autour de sa fenêtre : 4,85 × 2,5 − 1,8 × 1,25 = 9,875 m²', () => {
+    const p = load()
+    const solid = computeSolids(p, 'existing').walls.find((w) => w.wallId === 'w1')!
+    const s = wallSurfaces(p, solid)
+    const left = s.faces.get('w1:left')!
+    expect(area(left.position)).toBeCloseTo(9.875, 6)
+    expect(left.uv.length / 6).toBe(left.position.length / 9)
+    // Texture en mètres : de 0,1 m à 4,95 m le long du mur, de 0 à 2,5 m de haut.
+    const us = left.uv.filter((_, i) => i % 2 === 0)
+    const vs = left.uv.filter((_, i) => i % 2 === 1)
+    expect([Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)].map((x) => Math.round(x * 1000) / 1000)).toEqual([0.1, 4.95, 0, 2.5])
+    expect(s.faces.has('w1:right')).toBe(true)
+    expect(s.plain.length).toBeGreaterThan(0) // bouts du mur et tableaux de la fenêtre
+  })
+  it('un raccord en T prend le revêtement de la face qu’il prolonge', () => {
+    const p = load()
+    const solids = computeSolids(p, 'existing')
+    const hubs = hubSurfaces(p, 'existing', solids)
+    // Au nœud n8, le côté du bouche-trou face à w10 (x = 5050) prolonge la face droite de w8 ou de w9.
+    const keys = [...hubs.faces.keys()]
+    expect(keys.some((k) => k === 'w8:right' || k === 'w9:right')).toBe(true)
+  })
+})

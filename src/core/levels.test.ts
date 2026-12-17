@@ -100,7 +100,7 @@ describe('niveaux', () => {
     expect(r.value.walls).toBe(10)
     const up = levelView(r.project, 'niv1')
     expect(up.walls.map((w) => w.id)).toEqual(load().walls.map((w) => w.id))
-    expect(up.walls.every((w) => w.status === 'existing' && w.color === null)).toBe(true)
+    expect(up.walls.every((w) => w.status === 'existing' && w.finishes.existing.left === null && w.finishes.existing.right === null)).toBe(true)
     expect(up.nodes).toEqual(load().nodes)
     expect([up.openings, up.items, up.works, up.roomLabels, up.fittings]).toEqual([[], [], [], [], []])
     expect(copyWallsFrom(r.project, 'niv1', MAIN_LEVEL_ID).ok).toBe(false)

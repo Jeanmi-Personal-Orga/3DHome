@@ -5,6 +5,7 @@
 import { useMemo } from 'react'
 import { formatArea } from '../core/format'
 import { computeOutlines } from '../core/outline'
+import { shownFloor } from '../core/finishes'
 import { computeRooms, wallsOfView, type ViewKind } from '../core/rooms'
 import { productOf } from '../core/furniture'
 import type { Project } from '../core/schema'
@@ -49,7 +50,7 @@ export function PlanDrawing({ project, view, widthPx, ratio, className }: { proj
             <svg className={className} viewBox={`${minX} ${minY} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" data-testid="print-plan">
               <path d={grid.join('')} stroke="#d9dcdf" strokeWidth={0.5} vectorEffect="non-scaling-stroke" fill="none" />
               {rooms.map((r) => (
-                <path key={r.key} d={toPath(r.polygon)} fill={r.label?.floorColor ?? '#f6f3ec'} fillOpacity={0.6} />
+                <path key={r.key} d={toPath(r.polygon)} fill={shownFloor(project, r, view)?.color ?? '#f6f3ec'} fillOpacity={0.6} />
               ))}
               {(
                 <g fill="#2b2b2b" stroke="#2b2b2b" strokeWidth={0.5} vectorEffect="non-scaling-stroke">

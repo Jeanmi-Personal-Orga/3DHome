@@ -157,6 +157,9 @@ p { margin: 0; }
 .panel-section + .panel-section { border-top: 1px solid var(--border); padding-top: var(--s-md); }
 .check { display: flex; gap: var(--s-sm); align-items: center; font-size: 16px; min-height: 44px; }
 .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.finish { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-sm) var(--s-md); margin: 0; display: flex; flex-direction: column; gap: var(--s-sm); min-width: 0; }
+.finish legend { font-weight: 600; padding: 0 var(--s-xs); }
+.finish .hint { margin: 0; }
 .range { width: 100%; accent-color: var(--accent); height: 44px; }
 .tools-sep { height: 1px; background: var(--border); margin: var(--s-sm) 0; }
 .callout { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-md); font-size: 14px; color: var(--text-2); }

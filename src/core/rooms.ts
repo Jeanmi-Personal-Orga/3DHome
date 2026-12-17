@@ -285,31 +285,13 @@ export function setRoomName(p: Project, polygon: Vec[], name: string, at: Vec): 
       labels = labels.map((l) => (l.id === id ? { ...l, name: clean } : l))
     } else {
       const id = nextLabelId(labels)
-      labels = [...labels, { id, x: Math.round(at.x), y: Math.round(at.y), name: clean, floorColor: null, view }]
+      labels = [...labels, { id, x: Math.round(at.x), y: Math.round(at.y), name: clean, floor: null, view }]
     }
   }
   return { ok: true, project: { ...p, roomLabels: labels }, value: null }
 }
 
-/** Couleur du sol d'une pièce, dans une seule vue (le sol peut changer avec les travaux). `null` : couleur par défaut. */
-export function setRoomFloorColor(
-  p: Project,
-  polygon: Vec[],
-  color: string | null,
-  at: Vec,
-  view: ViewKind,
-): { ok: true; project: Project; value: null } | { ok: false; reason: string } {
-  if (color !== null && !/^#[0-9a-f]{6}$/i.test(color)) return { ok: false, reason: 'Couleur invalide.' }
-  if (!pointInPolygon(at, polygon)) return { ok: false, reason: 'Le point choisi n’est pas dans la pièce.' }
-  const room = computeRooms(p, view).find((r) => pointInPolygon(at, r.polygon))
-  if (!room) return { ok: false, reason: 'Pièce introuvable dans cette vue.' }
-  const labels = room.label
-    ? p.roomLabels.map((l) => (l.id === room.label!.id ? { ...l, floorColor: color } : l))
-    : [...p.roomLabels, { id: nextLabelId(p.roomLabels), x: Math.round(at.x), y: Math.round(at.y), name: '', floorColor: color, view }]
-  return { ok: true, project: { ...p, roomLabels: labels }, value: null }
-}
-
-function nextLabelId(labels: RoomLabel[]): string {
+export function nextLabelId(labels: RoomLabel[]): string {
   let max = 0
   for (const l of labels) {
     const m = /^r(\d+)$/.exec(l.id)

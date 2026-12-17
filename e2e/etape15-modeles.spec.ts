@@ -173,7 +173,7 @@ test('modèle 3D personnel : choisi pour un objet, vu en 3D, refusé s’il n’
   // Enregistré : la fiche produit porte son modèle ; le budget ne change pas.
   await expect(page.getByTestId('save-status')).toHaveText('✓ Enregistré', { timeout: 5000 })
   const saved = await page.request.get(`/api/projects/${id}`).then((r) => r.json())
-  expect(saved.schemaVersion).toBe(5)
+  expect(saved.schemaVersion).toBe(6)
   const modelId = saved.products[0].modelId
   expect(modelId).toMatch(/^[a-f0-9]{24}$/)
   expect(saved.products.slice(1).map((x: { modelId: string | null }) => x.modelId)).toEqual([null, null, null])

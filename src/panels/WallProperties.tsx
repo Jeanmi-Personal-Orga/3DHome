@@ -1,5 +1,8 @@
+import { useMemo } from 'react'
+import { faceKey, faceSegments, sideLabel, SIDES, setWallFinish, wallFaceArea, wallSideRooms } from '../core/finishes'
 import { formatLength } from '../core/format'
-import { ColorField, LengthField, reason as res } from './fields'
+import { LengthField, reason as res } from './fields'
+import { FinishField } from './FinishField'
 import type { Wall, WallStructure } from '../core/schema'
 import { deleteWall, setWallLength, updateWall, wallLength } from '../core/walls'
 import { useEditorStore } from '../store/editorStore'
@@ -24,6 +27,14 @@ export function WallProperties({ wall }: { wall: Wall }) {
   const { select, setTool } = useEditorStore.getState()
   const unit = project.settings.displayUnit
   const length = Math.round(wallLength(project, wall))
+  const view = useEditorStore((s) => s.view)
+  // Un mur cassé n'existe que dans l'Existant, un mur ajouté que dans le Projet.
+  const faceView = wall.status === 'demolished' ? 'existing' : wall.status === 'new' ? 'project' : view
+  const faces = useMemo(() => {
+    const rooms = wallSideRooms(project, wall, faceView)
+    const segments = faceSegments(project, faceView)
+    return SIDES.map((side) => ({ side, title: sideLabel(project, wall, side, rooms[side]), area: wallFaceArea(wall, project.openings, segments.get(faceKey(wall.id, side))) }))
+  }, [project, wall, faceView])
 
   return (
     <section aria-labelledby="wall-props-title" className="panel-section">
@@ -51,14 +62,20 @@ export function WallProperties({ wall }: { wall: Wall }) {
         </select>
         <span className="help">Dans le doute, laisse « Inconnu ». L’application ne peut pas savoir si un mur est porteur.</span>
       </div>
-      <ColorField
-        id="wall-color"
-        label="Couleur des faces (3D)"
-        color={wall.color}
-        fallback="#f3f1ed"
-        onCommit={(c) => apply((p) => updateWall(p, wall.id, { color: c }))}
-        onReset={() => apply((p) => updateWall(p, wall.id, { color: null }))}
-      />
+      {faces.map((f) => (
+        <FinishField
+          key={f.side}
+          id={`wall-${f.side}`}
+          title={f.title}
+          surface="wall"
+          view={faceView}
+          value={wall.finishes[faceView][f.side]}
+          inherited={faceView === 'project' && wall.status !== 'new' ? wall.finishes.existing[f.side] : null}
+          fresh={wall.status === 'new'}
+          area={f.area}
+          onChange={(finish) => apply((p) => setWallFinish(p, wall.id, f.side, finish, faceView), { anyView: true })}
+        />
+      ))}
       <div className="row">
         {wall.status === 'existing' && (
           <button type="button" className="btn" onClick={() => requestDemolish(wall.id)}>

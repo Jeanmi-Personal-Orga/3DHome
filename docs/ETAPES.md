@@ -184,6 +184,16 @@ Ajout demandé le 16/12/2026. Lire les noms écrits sur l'image du plan (Séjour
 - [x] Les propositions s'affichent pièce par pièce, avec le nom actuel ; rien n'est changé sans validation ; « Appliquer » nomme les pièces cochées en une seule opération annulable ; une pièce déjà nommée n'est pas cochée par défaut
 - [x] Une image illisible ou sans nom reconnu affiche un message clair ; l'analyse est faite une seule fois par image
 
+## Étape 17 : Revêtements
+
+Ajout demandé le 17/12/2026. Personnaliser les sols et les murs : une matière (parquet, carrelage, béton ciré, moquette, peinture, faïence, lambris) et une teinte, une face de mur à la fois ou tous les murs d'une pièce, et chiffrer au m² ce qu'on pose dans le Projet. Motifs dessinés par l'application, sans image ni nouvelle dépendance. Nouveau format de projet (version 6) avec migration.
+
+- [x] Un projet des versions 1 à 5 s'ouvre sans perte (migration vers la version 6) : une couleur de mur devient une peinture sur ses deux faces, une couleur de sol un sol uni, déjà en place et sans prix ; le budget ne change pas
+- [x] Pour un sol, une matière parmi couleur unie, parquet, carrelage, béton ciré, moquette ; pour un mur, peinture, carrelage (faïence), lambris ; chacune avec sa teinte, visible en 3D avec son motif à taille réelle
+- [x] Chaque face d'un mur a son revêtement, nommée d'après la pièce qu'elle regarde (« Côté Séjour ») ; « Murs de la pièce » change toutes les faces d'une pièce en une seule opération annulable
+- [x] Dans le Projet, une surface sans revêtement à elle garde celui de l'Existant ; un revêtement choisi dans le Projet est « à poser », avec un prix au m² à renseigner ; décocher « À poser » le rend gratuit ; dans l'Existant, rien ne coûte
+- [x] Le budget compte la surface exacte (sol de la pièce ; faces de mur angles compris, ouvertures retirées) : tour du Séjour du fichier de test = 46,98 m² ; il regroupe les murs par pièce, matière et prix ; l'export CSV, l'impression, les variantes et les niveaux comptent ces lignes
+
 ## Idées pour plus tard
 
 Aucune pour l’instant.

@@ -5,6 +5,7 @@
  * `toWorld` fait le seul passage vers le repère 3D.
  */
 import { dot, normalize, signedArea, sub, type Vec } from './geometry'
+import { faceKey, hubEdgeOwner, wallFrame, faceOfEdge, type FaceKey } from './finishes'
 import { computeOutlines } from './outline'
 import { wallsOfView, type ViewKind } from './rooms'
 import type { Project } from './schema'
@@ -17,7 +18,8 @@ export type Pane = { openingId: string; wallId: string; from: Vec; to: Vec; bott
 
 export type WallSolid = { wallId: string; prisms: Prism[] }
 
-export type Solids = { walls: WallSolid[]; hubs: Prism[]; panes: Pane[] }
+/** `hubNodes[i]` : nœud du bouche-trou `hubs[i]`. */
+export type Solids = { walls: WallSolid[]; hubs: Prism[]; hubNodes: string[]; panes: Pane[] }
 
 /** Garde la partie du polygone convexe où `s(p) = dot(p − origin, dir)` est entre `lo` et `hi`. */
 export function clipAlong(poly: Vec[], origin: Vec, dir: Vec, lo: number, hi: number): Vec[] {
@@ -80,7 +82,7 @@ export function computeSolids(p: Project, view: ViewKind): Solids {
 
   const heightAt = (nodeId: string) => Math.max(...walls.filter((w) => w.a === nodeId || w.b === nodeId).map((w) => w.height))
   const hubs = outlines.hubs.map((polygon, i) => ({ polygon, bottom: 0, top: heightAt(outlines.hubNodes[i]!) }))
-  return { walls: solids, hubs, panes }
+  return { walls: solids, hubs, hubNodes: outlines.hubNodes, panes }
 }
 
 /**
@@ -117,4 +119,80 @@ export function prismTriangles(prism: Prism): { sides: number[]; caps: number[] 
     sides.push(...B[i]!, ...T[j]!, ...T[i]!)
   }
   return { sides, caps }
+}
+
+/** Triangles d'une face (9 nombres par triangle) et coordonnées de texture en mètres (6 nombres par triangle). */
+export type SurfaceBuffers = { position: number[]; uv: number[] }
+
+/** Surfaces à peindre séparément : chaque face de mur, le reste des côtés (bouts de mur), le dessus et le dessous. */
+export type Surfaces = { faces: Map<FaceKey, SurfaceBuffers>; plain: number[]; caps: number[] }
+
+type Frame = { a: Vec; u: Vec; left: Vec }
+
+/**
+ * Range les faces verticales de prismes par face de mur (`classify` dit à quelle face, et dans quel repère, appartient
+ * chaque côté du polygone). Coordonnées de texture : distance le long du mur et hauteur, en mètres, pour que le
+ * motif d'une face continue d'un bloc à l'autre (autour d'une fenêtre, d'un mur à son raccord).
+ */
+function splitPrisms(prisms: Prism[], classify: (from: Vec, to: Vec) => { key: FaceKey; frame: Frame } | null): Surfaces {
+  const out: Surfaces = { faces: new Map(), plain: [], caps: [] }
+  for (const prism of prisms) {
+    const t = prismTriangles(prism)
+    out.caps.push(...t.caps)
+    const poly = signedArea(prism.polygon) < 0 ? prism.polygon : [...prism.polygon].reverse()
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i]!
+      const q = poly[(i + 1) % poly.length]!
+      const tri = t.sides.slice(i * 18, i * 18 + 18)
+      const c = classify(p, q)
+      if (!c) {
+        out.plain.push(...tri)
+        continue
+      }
+      let buf = out.faces.get(c.key)
+      if (!buf) out.faces.set(c.key, (buf = { position: [], uv: [] }))
+      buf.position.push(...tri)
+      const s = (v: Vec) => dot(sub(v, c.frame.a), c.frame.u) / 1000
+      const [sp, sq] = [s(p), s(q)]
+      const [b, h] = [prism.bottom / 1000, prism.top / 1000]
+      // Même ordre que prismTriangles : (Bp, Bq, Tq) puis (Bp, Tq, Tp).
+      buf.uv.push(sp, b, sq, b, sq, h, sp, b, sq, h, sp, h)
+    }
+  }
+  return out
+}
+
+/** Surfaces d'un mur de la vue 3D. */
+export function wallSurfaces(p: Project, solid: WallSolid): Surfaces {
+  const wall = p.walls.find((w) => w.id === solid.wallId)
+  const frame = wall ? wallFrame(p, wall) : null
+  return splitPrisms(solid.prisms, (from, to) => {
+    const side = wall && frame ? faceOfEdge(from, to, frame, wall.thickness) : null
+    return side && frame ? { key: faceKey(wall!.id, side), frame } : null
+  })
+}
+
+/** Surfaces des bouche-trous : un côté qui prolonge la face d'un mur prend le revêtement de cette face. */
+export function hubSurfaces(p: Project, view: ViewKind, solids: Solids): Surfaces {
+  const walls = wallsOfView(p, view)
+  const frames = new Map(walls.map((w) => [w.id, wallFrame(p, w)]))
+  const all: Surfaces = { faces: new Map(), plain: [], caps: [] }
+  solids.hubs.forEach((hub, i) => {
+    const node = solids.hubNodes[i]
+    const around = walls.filter((w) => w.a === node || w.b === node)
+    const part = splitPrisms([hub], (from, to) => {
+      const owner = hubEdgeOwner([from, to], around, frames)
+      const frame = owner ? frames.get(owner.wallId) : null
+      return owner && frame ? { key: faceKey(owner.wallId, owner.side), frame } : null
+    })
+    all.plain.push(...part.plain)
+    all.caps.push(...part.caps)
+    for (const [k, b] of part.faces) {
+      const buf = all.faces.get(k) ?? { position: [], uv: [] }
+      buf.position.push(...b.position)
+      buf.uv.push(...b.uv)
+      all.faces.set(k, buf)
+    }
+  })
+  return all
 }

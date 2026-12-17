@@ -97,7 +97,11 @@ Ne jamais compter sur la couleur seule.
 
 ## Panneaux
 
-**Propriétés d'un mur :** longueur, épaisseur, hauteur, structure, couleur ; boutons Couper, Casser ou Restaurer, Supprimer. Modifier la longueur déplace le nœud `b`, et les murs reliés suivent.
+**Propriétés d'un mur :** longueur, épaisseur, hauteur, structure, un revêtement par face (« Côté Séjour », « Côté Chambre ») ; boutons Couper, Casser ou Restaurer, Supprimer. Modifier la longueur déplace le nœud `b`, et les murs reliés suivent.
+
+**Propriétés d'une pièce :** nom, surface, revêtement du « Sol » et des « Murs de la pièce (N faces) » (« Différents selon les murs » s'ils ne sont pas tous pareils).
+
+**Revêtements :** pour chaque surface, « Revêtement » (« Aucun » dans l'Existant ; « Comme l'existant (parquet) » dans le Projet ; puis les matières), « Teinte », et dans le Projet la case « À poser (travaux) », cochée en choisissant une matière, avec « Prix posé, au m² (€) » (vide = à renseigner). En dessous : « Surface : 12,35 m² » et le coût ou « prix à renseigner ». Changer de matière reprend sa teinte par défaut et garde les travaux et le prix. Chaque changement s'annule avec `Ctrl+Z`. En 3D, les sols et les faces prennent leur matière et leur teinte ; sur le plan, à l'écran comme à l'impression, le sol prend sa teinte (légèrement transparente, pour laisser voir le plan de fond).
 
 **Propriétés d'un point électrique ou d'eau :** état, type, hauteur depuis le sol, prix de la création ou de la dépose (vide = à renseigner), « Même prix pour N autres … sans prix », Déposer ou Garder (vue Projet), Supprimer.
 
@@ -125,7 +129,7 @@ Ne jamais compter sur la couleur seule.
 
 **Importer une liste (CSV)** : sous le catalogue, avec un lien « Modèle à remplir » qui télécharge un fichier prêt pour Excel. Le fichier choisi ouvre un aperçu : nombre de produits à ajouter, produits déjà présents ignorés, lignes à corriger avec leur numéro et la raison, tableau des produits (dimensions, prix ou « à renseigner »). « Ajouter N produits » les range dans « Mes produits » en une seule opération ; « Annuler » ou Échap ne change rien. Un fichier sans les colonnes obligatoires est refusé par un message.
 
-**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Avec plusieurs niveaux, le titre nomme le niveau affiché, son total devient « Total du niveau », et une partie « Logement entier » donne le total de chaque niveau (un clic l'affiche) et le total du logement ; l'export CSV contient tous les niveaux. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Les tracés aussi, avec leur longueur totale (« Gaines électriques à créer · 6,70 m ») ; un clic sélectionne un de ces tracés. Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
+**Budget :** les deux sous-totaux, les lignes modifiables, « Ajouter des travaux », export CSV. Avec plusieurs niveaux, le titre nomme le niveau affiché, son total devient « Total du niveau », et une partie « Logement entier » donne le total de chaque niveau (un clic l'affiche) et le total du logement ; l'export CSV contient tous les niveaux. Les points électriques et d'eau apparaissent dans les travaux, regroupés (« Prises à créer × 3 ») ; cliquer sur une telle ligne sélectionne un de ses points. Les tracés aussi, avec leur longueur totale (« Gaines électriques à créer · 6,70 m ») ; un clic sélectionne un de ces tracés. Les revêtements à poser aussi, avec leur surface (« Murs Séjour : peinture · 46,98 m² ») ; un clic sélectionne la pièce ou un des murs, où se saisit le prix au m². Cliquer sur une ligne sélectionne l'objet ou le mur dans le plan. Les prix manquants apparaissent en premier.
 
 ## Imprimer et capturer
 

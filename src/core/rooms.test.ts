@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import fixture from '../../fixtures/appartement-test.json'
-import { computeRooms, freeEnds, intersectionArea, setRoomFloorColor, setRoomName } from './rooms'
+import { computeRooms, freeEnds, intersectionArea, setRoomName } from './rooms'
 import { createEmptyProject, parseProject, type Project } from './schema'
 import { addWall, type WallProps } from './walls'
 
@@ -153,31 +153,5 @@ describe('nommer une pièce', () => {
     const p = load()
     const room = computeRooms(p, 'existing')[0]!
     expect(setRoomName(p, room.polygon, '  ', room.anchor).ok).toBe(false)
-  })
-})
-
-describe('couleur du sol', () => {
-  it('ne change que la vue choisie', () => {
-    const p = load()
-    const sejour = computeRooms(p, 'project').find((r) => r.label?.name === 'Séjour')!
-    const r = setRoomFloorColor(p, sejour.polygon, '#aabbcc', sejour.anchor, 'project')
-    if (!r.ok) throw new Error(r.reason)
-    expect(computeRooms(r.project, 'project').find((x) => x.key === sejour.key)!.label!.floorColor).toBe('#aabbcc')
-    expect(computeRooms(r.project, 'existing').find((x) => x.label?.name === 'Séjour')!.label!.floorColor).toBeNull()
-  })
-  it('crée une étiquette sans nom pour une pièce qui n’en a pas, et revient à la couleur par défaut', () => {
-    const p = { ...load(), roomLabels: [] }
-    const room = computeRooms(p, 'existing')[0]!
-    const r = setRoomFloorColor(p, room.polygon, '#123456', room.anchor, 'existing')
-    if (!r.ok) throw new Error(r.reason)
-    expect(r.project.roomLabels.map((l) => [l.name, l.floorColor, l.view])).toEqual([['', '#123456', 'existing']])
-    const back = setRoomFloorColor(r.project, room.polygon, null, room.anchor, 'existing')
-    if (!back.ok) throw new Error(back.reason)
-    expect(back.project.roomLabels[0]!.floorColor).toBeNull()
-  })
-  it('refuse une couleur invalide', () => {
-    const p = load()
-    const room = computeRooms(p, 'existing')[0]!
-    expect(setRoomFloorColor(p, room.polygon, 'rouge', room.anchor, 'existing').ok).toBe(false)
   })
 })

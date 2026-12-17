@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "appartement-test",
   "name": "Appartement de test",
   "updatedAt": "2026-12-15T10:00:00.000Z",
@@ -16,16 +16,16 @@
     { "id": "n8", "x": 5000, "y": 4000 }
   ],
   "walls": [
-    { "id": "w1", "a": "n1", "b": "n2", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w2", "a": "n2", "b": "n3", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w3", "a": "n3", "b": "n4", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w4", "a": "n4", "b": "n5", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w5", "a": "n5", "b": "n6", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w6", "a": "n6", "b": "n7", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w7", "a": "n7", "b": "n1", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
-    { "id": "w8", "a": "n2", "b": "n8", "thickness": 100, "height": 2500, "status": "existing", "structure": "non-bearing", "color": null },
-    { "id": "w9", "a": "n8", "b": "n6", "thickness": 100, "height": 2500, "status": "existing", "structure": "unknown", "color": null },
-    { "id": "w10", "a": "n8", "b": "n4", "thickness": 100, "height": 2500, "status": "existing", "structure": "unknown", "color": null }
+    { "id": "w1", "a": "n1", "b": "n2", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w2", "a": "n2", "b": "n3", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w3", "a": "n3", "b": "n4", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w4", "a": "n4", "b": "n5", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w5", "a": "n5", "b": "n6", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w6", "a": "n6", "b": "n7", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w7", "a": "n7", "b": "n1", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w8", "a": "n2", "b": "n8", "thickness": 100, "height": 2500, "status": "existing", "structure": "non-bearing", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w9", "a": "n8", "b": "n6", "thickness": 100, "height": 2500, "status": "existing", "structure": "unknown", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } },
+    { "id": "w10", "a": "n8", "b": "n4", "thickness": 100, "height": 2500, "status": "existing", "structure": "unknown", "finishes": { "existing": { "left": null, "right": null }, "project": { "left": null, "right": null } } }
   ],
   "openings": [
     { "id": "o1", "wallId": "w6", "kind": "door", "offset": 600, "width": 900, "height": 2040, "sill": 0, "hinge": "start", "side": 1 },
@@ -35,12 +35,12 @@
     { "id": "o5", "wallId": "w2", "kind": "window", "offset": 1000, "width": 1200, "height": 1250, "sill": 900, "hinge": "start", "side": 1 }
   ],
   "roomLabels": [
-    { "id": "r1", "x": 2500, "y": 3000, "name": "Séjour", "floorColor": null, "view": "existing" },
-    { "id": "r2", "x": 6600, "y": 2000, "name": "Chambre", "floorColor": null, "view": "existing" },
-    { "id": "r3", "x": 6600, "y": 5100, "name": "Salle de bain", "floorColor": null, "view": "existing" },
-    { "id": "r4", "x": 2500, "y": 3000, "name": "Séjour", "floorColor": null, "view": "project" },
-    { "id": "r5", "x": 6600, "y": 2000, "name": "Chambre", "floorColor": null, "view": "project" },
-    { "id": "r6", "x": 6600, "y": 5100, "name": "Salle de bain", "floorColor": null, "view": "project" }
+    { "id": "r1", "x": 2500, "y": 3000, "name": "Séjour", "floor": null, "view": "existing" },
+    { "id": "r2", "x": 6600, "y": 2000, "name": "Chambre", "floor": null, "view": "existing" },
+    { "id": "r3", "x": 6600, "y": 5100, "name": "Salle de bain", "floor": null, "view": "existing" },
+    { "id": "r4", "x": 2500, "y": 3000, "name": "Séjour", "floor": null, "view": "project" },
+    { "id": "r5", "x": 6600, "y": 2000, "name": "Chambre", "floor": null, "view": "project" },
+    { "id": "r6", "x": 6600, "y": 5100, "name": "Salle de bain", "floor": null, "view": "project" }
   ],
   "products": [
     { "id": "p1", "name": "Canapé fictif", "category": "sofa", "width": 2000, "depth": 900, "height": 850, "price": 49900, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#7a8a99", "modelId": null },

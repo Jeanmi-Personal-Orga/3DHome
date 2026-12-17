@@ -7,13 +7,13 @@
 - 3D (three.js) : `X = x / 1000`, `Z = y / 1000`, `Y` = hauteur en mètres. Une rotation du plan de `r` degrés devient `-r` autour de Y.
 - Identifiants : chaînes uniques, stables.
 
-## Schéma (version 5)
+## Schéma (version 6)
 
 À écrire avec zod dans `src/core/schema.ts` ; les types TypeScript en sont déduits.
 
 ```ts
 type Project = {
-  schemaVersion: 3
+  schemaVersion: 6
   id: string
   name: string
   updatedAt: string            // ISO 8601
@@ -59,7 +59,17 @@ type Wall = {
   height: number
   status: 'existing' | 'demolished' | 'new'
   structure: 'bearing' | 'non-bearing' | 'unknown'
-  color: string | null
+  finishes: {                  // version 6 : revêtement de chaque face, dans chaque vue
+    existing: { left: Finish | null; right: Finish | null }
+    project: { left: Finish | null; right: Finish | null }  // null : comme l'Existant
+  }
+}
+
+type Finish = {                // revêtement (version 6)
+  kind: 'paint' | 'parquet' | 'tile' | 'concrete' | 'carpet' | 'wood'
+  color: string                // #rrggbb
+  status: 'existing' | 'new'   // déjà en place ; à poser (travaux, vue Projet seulement)
+  unitPrice: number | null     // centimes TTC du m² posé ; null : à renseigner ; toujours null si 'existing'
 }
 
 type Opening = {
@@ -78,7 +88,7 @@ type RoomLabel = {             // point d'ancrage dans la pièce
   id: string
   x: number; y: number
   name: string                 // vide : pièce sans nom (étiquette créée pour sa couleur de sol)
-  floorColor: string | null    // propre à la vue : repeindre le sol dans le Projet ne change pas l'Existant
+  floor: Finish | null         // version 6 ; propre à la vue : changer le sol dans le Projet ne change pas l'Existant
   view: 'existing' | 'project'
 }
 
@@ -137,7 +147,8 @@ Modifier les dimensions d'un seul objet crée une copie de sa fiche produit. Sup
 
 ### Versions et migrations
 
-Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait passer de version en version jusqu'à la version actuelle (`migrateProject`), puis le valide. Une migration ajoute seulement ce que la version suivante exige ; elle n'enlève rien et n'invente aucune valeur (aucun prix). Le fichier n'est pas réécrit à la simple lecture ; au premier enregistrement, sa version d'origine reste dans les versions précédentes du projet. Une version inconnue (plus récente) est refusée.
+Un fichier porte sa `schemaVersion`. À l'ouverture, `parseProject` le fait passer de version en version jusqu'à la version actuelle (`migrateProject`), puis le valide. Une migration ajoute seulement ce que la version suivante exige ; elle n'enlève rien et n'invente aucune valeur (aucun prix). Le fichier n'est pas réécrit à la simple lecture ; au premier enregistrement, sa version d'origine reste dans les versions précédentes du projet. Version 6 : la couleur d'un mur (`color`) devient une peinture (`paint`) de cette teinte sur ses deux faces, dans l'Existant (dans le Projet pour un mur `new`) ; la couleur d'un sol (`floorColor`) devient un sol `paint` de cette teinte. Tous deux `existing`, sans prix : aucun coût n'apparaît. Sans couleur, aucun revêtement.
+Une version inconnue (plus récente) est refusée.
 
 | De | Vers | Changement |
 |---|---|---|
@@ -157,7 +168,7 @@ Le plan du **niveau principal** reste à la racine du projet, comme dans les ver
 - **Ordre.** Les niveaux sont rangés par hauteur ; deux niveaux ne peuvent pas avoir la même hauteur, ni le même nom (sans tenir compte des majuscules). Un nom vide est refusé.
 - **Nouveau niveau.** Vide, nommé « Étage N », posé au-dessus du plus haut : hauteur du plus haut + `settings.wallHeight` + 200 mm de plancher. Ce sont des valeurs de départ, modifiables.
 - **Supprimer.** Le niveau principal ne se supprime pas. Supprimer un autre niveau enlève tout son contenu ; c'est annulable.
-- **Reprendre les murs du dessous.** Sur un niveau sans murs : copie les nœuds et les murs de l'état existant du niveau juste en dessous (murs `existing` et `demolished`, pas les murs `new`), tous `existing`, sans couleur ; ni ouvertures, ni pièces, ni meubles, ni travaux.
+- **Reprendre les murs du dessous.** Sur un niveau sans murs : copie les nœuds et les murs de l'état existant du niveau juste en dessous (murs `existing` et `demolished`, pas les murs `new`), tous `existing`, sans revêtement ; ni ouvertures, ni pièces, ni meubles, ni travaux.
 - **Plan 2D.** Le niveau du dessous peut s'afficher en transparence : les murs de son état Projet, sans interaction.
 - **3D.** Le niveau affiché reste à la hauteur 0 ; chaque autre niveau est décalé de `elevation − elevation du niveau affiché`. Les autres niveaux ne réagissent pas aux clics. Ceux au-dessus du niveau affiché sont masqués sauf demande.
 
@@ -186,7 +197,7 @@ Ces hauteurs sont des valeurs de départ courantes, modifiables ; ce ne sont pas
 
 - Deux murs se rejoignent en partageant un nœud. Deux nœuds à moins de 1 mm fusionnent.
 - Un mur qui en touche ou en croise un autre le **coupe** : chaque intersection devient un nœud.
-- Couper un mur conserve épaisseur, hauteur, statut, structure et couleur. Ses ouvertures vont sur le bon morceau, avec `offset` recalculé. Refuser une coupe au milieu d'une ouverture.
+- Couper un mur conserve épaisseur, hauteur, statut, structure et revêtements. Ses ouvertures vont sur le bon morceau, avec `offset` recalculé. Refuser une coupe au milieu d'une ouverture.
 - Un mur de longueur nulle ou en double est refusé.
 
 ### Place d'une ouverture
@@ -223,6 +234,19 @@ Extruder le contour et percer les ouvertures. Le plus simple : découper chaque 
 - Repère : `x` du plan → `x`, `y` du plan → `z`, hauteur → `y`, en mètres. Vu d'au-dessus, le haut de l'écran vers `−z`, le plan apparaît tel qu'il est dessiné, sans miroir.
 - Les jonctions de trois murs ou plus sont comblées par un bloc à la hauteur du plus haut mur du nœud.
 - Une fenêtre reçoit une vitre sur l'axe du mur ; une porte ou un passage reste un vide.
+- Chaque face d'un mur a son propre matériau, celui de son revêtement (voir « Revêtements ») ; les bouts du mur, les tableaux des ouvertures et le dessus gardent les couleurs par défaut. Un côté de bouche-trou qui prolonge la face d'un mur prend le revêtement de cette face.
+
+### Revêtements
+
+Module `src/core/finishes.ts` ; motifs dans `src/view3d/finishTextures.ts`.
+
+- **Matières.** Sol : `paint` (« Couleur unie »), `parquet`, `tile` (« Carrelage »), `concrete` (« Béton ciré »), `carpet` (« Moquette »). Mur : `paint` (« Peinture »), `tile` (« Carrelage (faïence) »), `wood` (« Lambris »). Une matière d'une surface est refusée sur l'autre. Chaque matière a une teinte par défaut ; la teinte choisie colore le motif.
+- **Motifs.** Dessinés par le code dans un canevas, en gris clairs, avec un tirage pseudo-aléatoire fixe : aucune image chargée. Taille réelle : lames de parquet de 16 cm, carreaux de sol de 60 × 60 cm, faïence de 20 × 20 cm, lames de lambris de 10 cm (verticales) ; béton ciré et moquette sans dessin régulier. Coordonnées de texture en mètres : le long du mur et en hauteur pour une face, `x` et `y` du plan pour un sol, pour que le motif garde sa taille et continue d'un bloc de mur à l'autre.
+- **Faces.** `left` est la face du côté de `leftNormal(b − a)`, `right` l'autre. À l'écran, une face est nommée d'après la pièce qu'elle regarde (point à une demi-épaisseur + 5 cm de l'axe, au milieu du mur) : « Côté Séjour », « Côté pièce sans nom », ou sans pièce « Côté haut / bas / gauche / droit du plan ».
+- **Vues.** Existant : `finishes.existing`, étiquettes `view: 'existing'`. Projet : le revêtement du Projet, sinon celui de l'Existant (face de mur : `project[side] ?? existing[side]` ; sol : celui de l'étiquette Projet de la pièce, sinon celui d'une étiquette Existant située dans la pièce). Dans l'Existant, tout revêtement est `existing`, sans prix. Décrire les revêtements de l'Existant reste possible quand la vue Existant est en lecture seule (sa géométrie seule est figée).
+- **Choisir un revêtement dans le Projet** le met « à poser » (`new`), prix inconnu ; décocher « À poser (travaux) » le dit déjà en place (`existing`, prix effacé).
+- **Murs de la pièce.** Les faces dont le point d'échantillon est dans la pièce ; un choix les change toutes en une seule opération annulable.
+- **Surface d'une face** (mm²) : longueur de ses segments sur le contour réel (angles compris, plus les côtés de bouche-trou qui la prolongent, sauf ceux collés au bout d'un autre mur) × hauteur du mur, moins largeur × hauteur de chaque ouverture du mur (hauteur limitée à celle du mur). Exemple, Séjour du fichier de test : face de `w1` = 4 850 × 2 500 − 1 800 × 1 250 = 9 875 000 mm² ; tour du Séjour = 21 700 × 2 500 − 7 268 400 = 46 981 600 mm². Surface d'un sol : celle de la pièce.
 
 ### Tracés (gaines et tuyaux)
 
@@ -245,6 +269,7 @@ Le type se lit sans la couleur : trait propre et repère écrit avec la longueur
 mobilier = somme des prix des objets non possédés
 travaux  = somme de arrondi(quantity × unitPrice) + somme des prix des points à créer ou à déposer
          + somme, par groupe de tracés, de arrondi(longueur totale en mm × prix du mètre / 1000)
+         + somme, par ligne de revêtement, de arrondi(surface en mm² × prix du m² / 1 000 000)
 total    = mobilier + travaux
 ```
 
@@ -254,6 +279,7 @@ total    = mobilier + travaux
 - Mobilier : une ligne par produit, avec le nombre de ses objets non possédés. `missingCount` compte les **lignes** sans prix : un produit sans prix posé deux fois est un seul prix à renseigner.
 - Points électriques et d'eau : des lignes de travaux, une par type, statut et prix (« Prises à créer × 3 »). Une ligne sans prix compte pour un prix à renseigner.
 - Tracés : des lignes de travaux, une par type, statut et prix au mètre, avec la longueur totale (« Gaines électriques à créer · 6,70 m »). Le montant est arrondi au centime une fois par ligne : 4 333 mm à 12,50 €/m = 54,1625 € → 54,16 €. Dans le CSV, la quantité est en mètres, unité « m ».
+- Revêtements à poser (vue Projet, `status: 'new'`) : des lignes de travaux. Un sol par ligne (« Sol Séjour : parquet · 29,10 m² ») ; les faces de mur regroupées par pièce regardée, matière et prix (« Murs Séjour : peinture · 46,98 m² », « Murs extérieurs : … » sans pièce). Le montant est arrondi une fois par ligne : 29,1 m² à 45,99 €/m² = 1 338,309 € → 1 338,31 €. Dans le CSV, la quantité est en m² à deux décimales, unité « m² ». Un revêtement déjà en place ne coûte rien.
 - Export CSV pour Excel en français : UTF-8 avec BOM, séparateur `;`, virgule décimale sans séparateur de milliers, fins de ligne CRLF. Colonnes : Catégorie, Libellé, Quantité, Unité, Prix unitaire (€), Montant (€), Remarque ; puis les deux sous-totaux et le total.
 - **Plusieurs niveaux.** Chaque niveau a son budget (`computeBudget` de sa vue) ; `computeProjectBudget(project)` renvoie ces budgets et leurs sommes (mobilier, travaux, total, `missingCount`). Un produit posé sur deux niveaux compte sur chacun. La barre d'état, l'impression, les variantes et l'export CSV comptent tous les niveaux. Avec un seul niveau, le CSV est celui décrit ci-dessus ; avec plusieurs, une colonne « Niveau » s'ajoute en tête, suivie d'un sous-total par niveau avant les sous-totaux et le total du logement.
 

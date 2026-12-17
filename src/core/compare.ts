@@ -2,7 +2,7 @@
  * Comparaison de variantes chiffrées (docs/ETAPES.md, étape 9) : chaque variante est un projet, vu dans son état
  * « Projet ». Calcul pur, dérivé des projets : rien n'est stocké.
  */
-import { UNIT_LABELS } from './costs'
+import { num, UNIT_LABELS } from './costs'
 import { computeProjectBudget, levelViews } from './levels'
 import { computeRooms } from './rooms'
 import type { Project } from './schema'
@@ -72,7 +72,7 @@ export function compareProjects(projects: Project[]): Comparison {
         row = { key, kind, label, cells: projects.map((): CompareCell => ({ state: 'absent' })) }
         rows.set(key, row)
       }
-      const quantity = l.kind === 'work' ? `${qty(l.work.quantity)} ${UNIT_LABELS[l.work.unit]}` : l.kind === 'run' ? `${qty(l.quantity)} m` : qty(l.quantity)
+      const quantity = l.kind === 'work' ? `${qty(l.work.quantity)} ${UNIT_LABELS[l.work.unit]}` : l.kind === 'run' ? `${qty(l.quantity)} m` : l.kind === 'finish' ? `${num(l.quantity, 2)} m²` : qty(l.quantity)
       const prev = row.cells[i]!
       // Deux lignes du même nom dans une variante : additionnées ; un prix inconnu rend la case inconnue.
       if (l.amount === null || prev.state === 'missing') row.cells[i] = { state: 'missing', quantity }

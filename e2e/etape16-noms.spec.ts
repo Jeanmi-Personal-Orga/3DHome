@@ -44,7 +44,7 @@ async function openPlan(page: Page, png: Buffer, name: string) {
   const id = `noms-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   const p = JSON.parse(readFileSync('fixtures/appartement-test.json', 'utf8'))
   const node = (n: string, x: number, y: number) => ({ id: n, x, y })
-  const wall = (w: string, a: string, b: string) => ({ id: w, a, b, thickness: 200, height: 2500, status: 'existing', structure: 'unknown', color: null })
+  const wall = (w: string, a: string, b: string) => ({ id: w, a, b, thickness: 200, height: 2500, status: 'existing', structure: 'unknown', finishes: { existing: { left: null, right: null }, project: { left: null, right: null } } })
   Object.assign(p, {
     id,
     name,
@@ -53,7 +53,7 @@ async function openPlan(page: Page, png: Buffer, name: string) {
     walls: [wall('w1', 'n1', 'n2'), wall('w2', 'n2', 'n3'), wall('w3', 'n3', 'n4'), wall('w4', 'n4', 'n5'), wall('w5', 'n5', 'n6'), wall('w6', 'n6', 'n1'), wall('w7', 'n2', 'n5')],
     openings: [],
     // La pièce de droite s'appelle déjà « Bureau » : sa proposition n'est pas cochée par défaut.
-    roomLabels: [{ id: 'r1', x: 5700, y: 4000, name: 'Bureau', floorColor: null, view: 'existing' }],
+    roomLabels: [{ id: 'r1', x: 5700, y: 4000, name: 'Bureau', floor: null, view: 'existing' }],
     items: [],
     works: [],
   })

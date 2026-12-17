@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 5,
+  "id": "appartement-test",
+  "name": "Appartement de test",
+  "updatedAt": "2026-12-15T10:00:00.000Z",
+  "settings": { "wallHeight": 2500, "displayUnit": "m", "demolitionPrice": 10000 },
+  "background": null,
+  "nodes": [
+    { "id": "n1", "x": 0, "y": 0 },
+    { "id": "n2", "x": 5000, "y": 0 },
+    { "id": "n3", "x": 8200, "y": 0 },
+    { "id": "n4", "x": 8200, "y": 4000 },
+    { "id": "n5", "x": 8200, "y": 6200 },
+    { "id": "n6", "x": 5000, "y": 6200 },
+    { "id": "n7", "x": 0, "y": 6200 },
+    { "id": "n8", "x": 5000, "y": 4000 }
+  ],
+  "walls": [
+    { "id": "w1", "a": "n1", "b": "n2", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w2", "a": "n2", "b": "n3", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w3", "a": "n3", "b": "n4", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w4", "a": "n4", "b": "n5", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w5", "a": "n5", "b": "n6", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w6", "a": "n6", "b": "n7", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w7", "a": "n7", "b": "n1", "thickness": 200, "height": 2500, "status": "existing", "structure": "bearing", "color": null },
+    { "id": "w8", "a": "n2", "b": "n8", "thickness": 100, "height": 2500, "status": "existing", "structure": "non-bearing", "color": null },
+    { "id": "w9", "a": "n8", "b": "n6", "thickness": 100, "height": 2500, "status": "existing", "structure": "unknown", "color": null },
+    { "id": "w10", "a": "n8", "b": "n4", "thickness": 100, "height": 2500, "status": "existing", "structure": "unknown", "color": null }
+  ],
+  "openings": [
+    { "id": "o1", "wallId": "w6", "kind": "door", "offset": 600, "width": 900, "height": 2040, "sill": 0, "hinge": "start", "side": 1 },
+    { "id": "o2", "wallId": "w8", "kind": "door", "offset": 2900, "width": 830, "height": 2040, "sill": 0, "hinge": "end", "side": 1 },
+    { "id": "o3", "wallId": "w9", "kind": "door", "offset": 700, "width": 730, "height": 2040, "sill": 0, "hinge": "start", "side": 1 },
+    { "id": "o4", "wallId": "w1", "kind": "window", "offset": 1600, "width": 1800, "height": 1250, "sill": 900, "hinge": "start", "side": 1 },
+    { "id": "o5", "wallId": "w2", "kind": "window", "offset": 1000, "width": 1200, "height": 1250, "sill": 900, "hinge": "start", "side": 1 }
+  ],
+  "roomLabels": [
+    { "id": "r1", "x": 2500, "y": 3000, "name": "Séjour", "floorColor": null, "view": "existing" },
+    { "id": "r2", "x": 6600, "y": 2000, "name": "Chambre", "floorColor": null, "view": "existing" },
+    { "id": "r3", "x": 6600, "y": 5100, "name": "Salle de bain", "floorColor": null, "view": "existing" },
+    { "id": "r4", "x": 2500, "y": 3000, "name": "Séjour", "floorColor": null, "view": "project" },
+    { "id": "r5", "x": 6600, "y": 2000, "name": "Chambre", "floorColor": null, "view": "project" },
+    { "id": "r6", "x": 6600, "y": 5100, "name": "Salle de bain", "floorColor": null, "view": "project" }
+  ],
+  "products": [
+    { "id": "p1", "name": "Canapé fictif", "category": "sofa", "width": 2000, "depth": 900, "height": 850, "price": 49900, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#7a8a99", "modelId": null },
+    { "id": "p2", "name": "Lit double fictif", "category": "double-bed", "width": 1600, "depth": 2000, "height": 900, "price": 35000, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#c8b59b", "modelId": null },
+    { "id": "p3", "name": "Îlot fictif sans prix", "category": "kitchen-island", "width": 1200, "depth": 800, "height": 900, "price": null, "priceDate": null, "url": null, "imageId": null, "brand": null, "color": "#e6e2da", "modelId": null },
+    { "id": "p4", "name": "Table déjà possédée", "category": "table", "width": 1400, "depth": 800, "height": 750, "price": 20000, "priceDate": "2026-12-15", "url": null, "imageId": null, "brand": null, "color": "#9c7650", "modelId": null }
+  ],
+  "items": [
+    { "id": "i1", "productId": "p1", "x": 1200, "y": 600, "elevation": 0, "rotation": 0, "owned": false },
+    { "id": "i2", "productId": "p2", "x": 7050, "y": 1300, "elevation": 0, "rotation": 90, "owned": false },
+    { "id": "i3", "productId": "p3", "x": 2500, "y": 3000, "elevation": 0, "rotation": 0, "owned": false },
+    { "id": "i4", "productId": "p4", "x": 1200, "y": 4600, "elevation": 0, "rotation": 0, "owned": true }
+  ],
+  "works": [
+    { "id": "t1", "label": "Peinture (prix fictif)", "unit": "m2", "quantity": 40, "unitPrice": 1200, "wallId": null }
+  ],
+  "fittings": [],
+  "runs": [],
+  "mainLevel": { "name": "Niveau principal", "elevation": 0 },
+  "levels": []
+}
