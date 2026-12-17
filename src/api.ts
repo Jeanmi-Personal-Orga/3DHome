@@ -31,6 +31,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   /** Lecture d'une page produit par le serveur local : la seule sortie réseau de l'application, à la demande. */
+  /** Page envoyée par le bouton « → Mon Plan 3D » : lue par le serveur local, sans requête vers le site. */
+  parseProduct: (url: string, html: string) =>
+    call<PreviewResult>('/api/products/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url, html }) }),
   previewProduct: (url: string) =>
     call<PreviewResult>('/api/products/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) }),
   /** Photo d'un produit : seconde requête, faite seulement après validation par l'utilisateur. */

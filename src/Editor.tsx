@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { rememberProject } from './panels/received'
 import { useStore } from 'zustand'
 import { api, ApiError } from './api'
 import { hasWallChanges } from './core/costs'
@@ -86,6 +87,7 @@ export function Editor({ id, onBack }: { id: string; onBack: () => void }) {
       .get(id)
       .then((p) => {
         if (cancelled) return
+        rememberProject(p.id)
         useProjectStore.getState().load(p)
         markLoaded(p)
         // Un projet déjà commencé s'ouvre sur la vue Projet.

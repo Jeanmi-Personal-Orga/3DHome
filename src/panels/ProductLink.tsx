@@ -2,8 +2,13 @@
  * « Ajouter depuis un lien » (docs/SPEC.md § 5) : le serveur local lit cette seule page ; l'utilisateur vérifie et corrige
  * toujours avant d'ajouter. Si la lecture échoue, le même formulaire s'ouvre vide, avec le lien conservé.
  * « Saisir à la main » ouvre le formulaire sans aucune requête : fonctionne sans Internet.
+ * Le bouton « → Mon Plan 3D », cliqué sur la page d'un produit dans le navigateur, envoie cette page : elle est lue
+ * sans aucune requête vers le site, et le même formulaire s'ouvre.
  */
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { bookmarkletHref } from '../core/pageCapture'
+import { RECEIVED_EVENT, takeReceived } from './received'
 import { api, ApiError } from '../api'
 import { CATALOG } from '../core/catalog'
 import { lengthToInput, parseLength, parseMoney } from '../core/format'
@@ -79,13 +84,12 @@ export function ProductLink() {
     setStep('form')
   }
 
-  const readPage = async () => {
-    const url = link.trim()
+  const readPage = (url: string, read: () => Promise<PreviewResult>) => async () => {
     if (!url) return
     setBusy(true)
     let r: PreviewResult
     try {
-      r = await api.previewProduct(url)
+      r = await read()
     } catch (e) {
       setBusy(false)
       return manual(url, { tone: 'warning', text: e instanceof ApiError ? e.message : 'Lecture impossible.' })
@@ -116,6 +120,22 @@ export function ProductLink() {
     )
     setStep('form')
   }
+
+  // Produit envoyé par le bouton « → Mon Plan 3D » : à l'ouverture du projet, ou plus tard dans cet onglet.
+  const receive = useRef<() => void>(() => {})
+  receive.current = () => {
+    const page = takeReceived()
+    if (!page) return
+    start()
+    setLink(page.url)
+    void readPage(page.url, () => api.parseProduct(page.url, page.html))()
+  }
+  useEffect(() => {
+    receive.current()
+    const on = () => receive.current()
+    window.addEventListener(RECEIVED_EVENT, on)
+    return () => window.removeEventListener(RECEIVED_EVENT, on)
+  }, [])
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setForm({ ...form, [k]: e.target.value })
@@ -209,115 +229,145 @@ export function ProductLink() {
       <button type="button" className="btn btn-small" onClick={start} data-testid="link-open">
         Ajouter depuis un lien
       </button>
-      <dialog
-        ref={dialog}
-        className="dialog link-dialog"
-        aria-labelledby="link-title"
-        onCancel={(e) => {
-          e.preventDefault()
-          setOpen(false)
-        }}
-        data-testid="link-dialog"
-      >
-        {open && step === 'url' && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void readPage()
-            }}
-          >
-            <h2 id="link-title">Ajouter un produit depuis un lien</h2>
-            <div className="field">
-              <label htmlFor="link-url">Lien de la page du produit</label>
-              <input id="link-url" type="url" value={link} placeholder="https://www.ikea.com/fr/fr/p/…" onChange={(e) => setLink(e.target.value)} autoFocus data-testid="link-url" />
-              <span className="help">Seule cette page est lue, par ton ordinateur, et seulement sur les sites de la liste. Rien n’est ajouté sans ton accord.</span>
-            </div>
-            <details className="link-sites">
-              <summary>Sites lus ({sites ? sites.join(', ') : '…'})</summary>
-              <label htmlFor="link-sites">Un site par ligne</label>
-              <textarea id="link-sites" rows={5} value={sitesText} onChange={(e) => setSitesText(e.target.value)} data-testid="link-sites" />
-              <button type="button" className="btn btn-small" onClick={() => void saveSites()} data-testid="link-sites-save">
-                Enregistrer la liste
-              </button>
-            </details>
-            <div className="row">
-              <button type="button" className="btn" onClick={() => setOpen(false)}>
-                Annuler
-              </button>
-              <button type="button" className="btn" onClick={() => manual(link.trim(), null)} data-testid="link-manual">
-                Saisir à la main
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={busy || !link.trim()} data-testid="link-read">
-                {busy ? 'Lecture de la page…' : 'Lire la page'}
-              </button>
-            </div>
-          </form>
-        )}
-        {open && step === 'form' && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void submit()
-            }}
-            data-testid="link-form"
-          >
-            <h2 id="link-title">Vérifier le produit</h2>
-            {notice && (
-              <p className={notice.tone === 'warning' ? 'callout callout-warning' : 'callout'} role="status" data-testid="link-notice">
-                {notice.text}
-              </p>
-            )}
-            {field('name', 'Nom')}
-            <div className="field">
-              <label htmlFor="link-type">Type (forme en 3D)</label>
-              <select id="link-type" value={form.type} onChange={set('type')}>
-                <option value="">Autre : bloc simple</option>
-                {CATALOG.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="link-dims">
-              {field('width', 'Largeur (cm)', { inputMode: 'decimal' })}
-              {field('depth', 'Profondeur (cm)', { inputMode: 'decimal' })}
-              {field('height', 'Hauteur (cm)', { inputMode: 'decimal' })}
-            </div>
-            <div className="row link-dims-help">
-              {ambiguous && (
-                <span className="help" data-testid="link-ambiguous">
-                  L’ordre des dimensions n’est pas sûr : vérifie quelle valeur est la largeur (le long du mur) et laquelle est la profondeur.
-                </span>
+      {createPortal(
+        <dialog
+          ref={dialog}
+          className="dialog link-dialog"
+          aria-labelledby="link-title"
+          onCancel={(e) => {
+            e.preventDefault()
+            setOpen(false)
+          }}
+          data-testid="link-dialog"
+        >
+          {open && step === 'url' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const url = link.trim()
+                void readPage(url, () => api.previewProduct(url))()
+              }}
+            >
+              <h2 id="link-title">Ajouter un produit depuis un lien</h2>
+              <div className="field">
+                <label htmlFor="link-url">Lien de la page du produit</label>
+                <input id="link-url" type="url" value={link} placeholder="https://www.ikea.com/fr/fr/p/…" onChange={(e) => setLink(e.target.value)} autoFocus data-testid="link-url" />
+                <span className="help">Seule cette page est lue, par ton ordinateur, et seulement sur les sites de la liste. Rien n’est ajouté sans ton accord.</span>
+              </div>
+              <details className="link-browser" data-testid="link-browser">
+                <summary>Le site refuse ? Utilise ton navigateur (tous les sites)</summary>
+                <p>
+                  Glisse ce bouton dans ta barre de favoris : <Bookmarklet />
+                </p>
+                <p className="help">
+                  Ensuite, sur la page d’un produit (Conforama, But, Leroy Merlin…), clique sur ce favori : l’application s’ouvre avec le produit à vérifier. Rien n’est demandé au site : c’est ton
+                  navigateur qui envoie la page que tu regardes, et seulement à cette application, sur ton ordinateur. La barre de favoris s’affiche avec Ctrl+Maj+B.
+                </p>
+              </details>
+              <details className="link-sites">
+                <summary>Sites lus ({sites ? sites.join(', ') : '…'})</summary>
+                <label htmlFor="link-sites">Un site par ligne</label>
+                <textarea id="link-sites" rows={5} value={sitesText} onChange={(e) => setSitesText(e.target.value)} data-testid="link-sites" />
+                <button type="button" className="btn btn-small" onClick={() => void saveSites()} data-testid="link-sites-save">
+                  Enregistrer la liste
+                </button>
+              </details>
+              <div className="row">
+                <button type="button" className="btn" onClick={() => setOpen(false)}>
+                  Annuler
+                </button>
+                <button type="button" className="btn" onClick={() => manual(link.trim(), null)} data-testid="link-manual">
+                  Saisir à la main
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={busy || !link.trim()} data-testid="link-read">
+                  {busy ? 'Lecture de la page…' : 'Lire la page'}
+                </button>
+              </div>
+            </form>
+          )}
+          {open && step === 'form' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void submit()
+              }}
+              data-testid="link-form"
+            >
+              <h2 id="link-title">Vérifier le produit</h2>
+              {notice && (
+                <p className={notice.tone === 'warning' ? 'callout callout-warning' : 'callout'} role="status" data-testid="link-notice">
+                  {notice.text}
+                </p>
               )}
-              <button type="button" className="btn btn-small" onClick={() => setForm({ ...form, width: form.depth, depth: form.width })} data-testid="link-swap">
-                Inverser largeur et profondeur
-              </button>
-            </div>
-            {field('price', 'Prix (€)', { inputMode: 'decimal', placeholder: 'Inconnu : laisse vide' })}
-            {field('brand', 'Marque')}
-            {field('url', 'Lien', { type: 'url' })}
-            {photoUrl && (
+              {field('name', 'Nom')}
+              <div className="field">
+                <label htmlFor="link-type">Type (forme en 3D)</label>
+                <select id="link-type" value={form.type} onChange={set('type')}>
+                  <option value="">Autre : bloc simple</option>
+                  {CATALOG.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="link-dims">
+                {field('width', 'Largeur (cm)', { inputMode: 'decimal' })}
+                {field('depth', 'Profondeur (cm)', { inputMode: 'decimal' })}
+                {field('height', 'Hauteur (cm)', { inputMode: 'decimal' })}
+              </div>
+              <div className="row link-dims-help">
+                {ambiguous && (
+                  <span className="help" data-testid="link-ambiguous">
+                    L’ordre des dimensions n’est pas sûr : vérifie quelle valeur est la largeur (le long du mur) et laquelle est la profondeur.
+                  </span>
+                )}
+                <button type="button" className="btn btn-small" onClick={() => setForm({ ...form, width: form.depth, depth: form.width })} data-testid="link-swap">
+                  Inverser largeur et profondeur
+                </button>
+              </div>
+              {field('price', 'Prix (€)', { inputMode: 'decimal', placeholder: 'Inconnu : laisse vide' })}
+              {field('brand', 'Marque')}
+              {field('url', 'Lien', { type: 'url' })}
+              {photoUrl && (
+                <label className="check">
+                  <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} data-testid="link-photo" />
+                  Télécharger la photo du produit (une seconde lecture sur le site, après ta validation)
+                </label>
+              )}
               <label className="check">
-                <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} data-testid="link-photo" />
-                Télécharger la photo du produit (une seconde lecture sur le site, après ta validation)
+                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} data-testid="link-keep" />
+                Garder aussi dans ma bibliothèque, pour tous mes projets
               </label>
-            )}
-            <label className="check">
-              <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} data-testid="link-keep" />
-              Garder aussi dans ma bibliothèque, pour tous mes projets
-            </label>
-            <div className="row">
-              <button type="button" className="btn" onClick={() => setOpen(false)}>
-                Annuler
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={busy} data-testid="link-add">
-                {busy ? 'Téléchargement de la photo…' : 'Ajouter à « Mes produits »'}
-              </button>
-            </div>
-          </form>
-        )}
-      </dialog>
+              <div className="row">
+                <button type="button" className="btn" onClick={() => setOpen(false)}>
+                  Annuler
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={busy} data-testid="link-add">
+                  {busy ? 'Téléchargement de la photo…' : 'Ajouter à « Mes produits »'}
+                </button>
+              </div>
+            </form>
+          )}
+        </dialog>,
+        document.body,
+      )}
     </>
+  )
+}
+
+/**
+ * Le favori « → Mon Plan 3D », à glisser dans la barre de favoris. React refuse les liens `javascript:` :
+ * l'adresse est posée directement sur l'élément ; un clic ici ne fait rien (il sert sur la page d'un produit).
+ */
+function Bookmarklet() {
+  const ref = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    ref.current?.setAttribute('href', bookmarkletHref(window.location.origin))
+  }, [])
+  return (
+    <a ref={ref} className="btn btn-small bookmarklet" onClick={(e) => e.preventDefault()} draggable data-testid="bookmarklet" title="Glisse-moi dans ta barre de favoris">
+      → Mon Plan 3D
+    </a>
   )
 }

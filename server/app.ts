@@ -17,6 +17,7 @@ import { ImportSites } from './importSites'
 import { fetchImage, fetchPage, httpsTransport, type Transport } from './pageFetch'
 import { extractProduct } from './productPage'
 import type { PreviewResult } from '../src/core/productImport'
+import { isWebUrl, MAX_CAPTURE_CHARS } from '../src/core/pageCapture'
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
@@ -220,6 +221,22 @@ export function createApp(dataDir: string, options: { staticDir?: string; pageTr
     const url = typeof body?.url === 'string' ? body.url.trim() : ''
     const page = await fetchPage(url, await importSites.read(), transport)
     const result: PreviewResult = page.kind === 'ok' ? { ok: true, url: page.url, preview: extractProduct(page.html, page.url) } : { ok: false, kind: page.kind, url, message: page.message }
+    return c.json(result)
+  })
+
+  /**
+   * Page d'un produit envoyée par le bouton « → Mon Plan 3D » depuis le navigateur de l'utilisateur :
+   * lue ici, sans aucune requête vers le site. La réponse est toujours 200, comme pour un lien.
+   */
+  app.post('/api/products/parse', bodyLimit({ maxSize: 4 * MAX_CAPTURE_CHARS, onError: (c) => c.json({ error: 'Page trop lourde.' }, 413) }), async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { url?: unknown; html?: unknown } | null
+    const url = typeof body?.url === 'string' ? body.url.trim() : ''
+    const html = typeof body?.html === 'string' ? body.html : null
+    if (!isWebUrl(url) || html === null || html.length > MAX_CAPTURE_CHARS) {
+      const result: PreviewResult = { ok: false, kind: 'invalid', url, message: 'Page reçue illisible. Tu peux saisir le produit toi-même.' }
+      return c.json(result)
+    }
+    const result: PreviewResult = { ok: true, url: new URL(url).href, preview: extractProduct(html, url) }
     return c.json(result)
   })
 

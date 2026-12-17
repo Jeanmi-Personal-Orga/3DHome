@@ -87,7 +87,7 @@ test('page sans prix : prix vide ; dimensions dans un ordre incertain : à véri
 test('refus du site, site absent de la liste, adresse locale : formulaire manuel avec le lien conservé', async ({ page }) => {
   await newProject(page, 'Lien refusé')
   for (const [url, message] of [
-    ['https://www.ikea.com/fr/fr/p/refus/', 'Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même.'],
+    ['https://www.ikea.com/fr/fr/p/refus/', 'Ce site ne permet pas la lecture automatique. Ouvre la page du produit dans ton navigateur et clique sur le favori « → Mon Plan 3D », ou saisis le produit toi-même.'],
     ['https://www.ikea.com/fr/fr/p/captcha/', 'Ce site ne permet pas la lecture automatique.'],
     ['https://www.exemple.org/canape', '« www.exemple.org » n’est pas dans la liste des sites lus.'],
     ['https://127.0.0.1/admin', 'Une adresse IP n’est pas lue'],

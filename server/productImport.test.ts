@@ -96,7 +96,7 @@ describe('contrôle des liens', () => {
       calls++
       return fixtureTransport(PAGES)(u)
     }
-    expect(await fetchPage('https://www.ikea.com/refus', SITES, counting)).toMatchObject({ kind: 'refused', message: 'Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même.' })
+    expect(await fetchPage('https://www.ikea.com/refus', SITES, counting)).toMatchObject({ kind: 'refused', message: 'Ce site ne permet pas la lecture automatique. Ouvre la page du produit dans ton navigateur et clique sur le favori « → Mon Plan 3D », ou saisis le produit toi-même.' })
     expect(calls).toBe(1)
     expect(await fetchPage('https://www.ikea.com/captcha', SITES, counting)).toMatchObject({ kind: 'refused' })
   })
@@ -164,6 +164,28 @@ describe('API', () => {
     const r = await (await a2.request('/api/products/image', { method: 'POST', headers: json, body: JSON.stringify({ url: 'https://www.ikea.com/x.png' }) })).json()
     expect(r.ok).toBe(false)
     expect(r.message).toContain('Photo refusée')
+  })
+
+  const parse = async (body: unknown, a = app) => (await a.request('/api/products/parse', { method: 'POST', headers: json, body: JSON.stringify(body) })).json()
+
+  it('page envoyée par le navigateur : lue sans aucune requête vers le site, même hors de la liste', async () => {
+    const noNetwork: Transport = async () => {
+      throw new Error('aucune requête attendue')
+    }
+    const a2 = createApp(dir, { pageTransport: noNetwork })
+    const html = await readFile(join(PAGES, 'complete.html'), 'utf8')
+    const r = await parse({ url: 'https://www.conforama.fr/canape-fictif/p/123', html }, a2)
+    expect(r).toEqual({ ok: true, url: 'https://www.conforama.fr/canape-fictif/p/123', preview: await page('complete') })
+    // Dimensions dans le texte, comme pour une page lue par lien.
+    const text = await parse({ url: 'https://www.but.fr/bureau', html: await readFile(join(PAGES, 'texte-seul.html'), 'utf8') }, a2)
+    expect(text.preview.width).toEqual({ value: 1400, source: 'text' })
+  })
+
+  it('page envoyée : lien illisible ou non web refusé, avec un message', async () => {
+    expect(await parse({ url: 'javascript:alert(1)', html: '<p>x</p>' })).toMatchObject({ ok: false, kind: 'invalid' })
+    expect(await parse({ url: 'https://www.ikea.com/x' })).toMatchObject({ ok: false, kind: 'invalid' })
+    const r = await app.request('/api/products/parse', { method: 'POST', headers: { ...json, origin: 'https://www.conforama.fr' }, body: '{"url":"https://www.conforama.fr/x","html":""}' })
+    expect(r.status).toBe(403)
   })
 
   it('refusée depuis une page d’un autre site', async () => {
