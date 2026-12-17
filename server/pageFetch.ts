@@ -24,7 +24,7 @@ export type PageResult =
   | { kind: 'ok'; html: string; url: string }
   | { kind: 'invalid' | 'not-allowed' | 'refused' | 'error'; message: string }
 
-const REFUSED = 'Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même.'
+const REFUSED = 'Ce site ne permet pas la lecture automatique. Ouvre la page du produit dans ton navigateur et clique sur le favori « → Mon Plan 3D », ou saisis le produit toi-même.'
 
 /** Contrôle d'une adresse avant toute connexion. */
 export function checkUrl(raw: string, sites: string[]): { ok: true; url: URL } | { ok: false; kind: 'invalid' | 'not-allowed'; message: string } {

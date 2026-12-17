@@ -371,7 +371,7 @@ Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l
 - Liste des sites dans `data/import-sites.json`, modifiable dans la fenêtre d'import ; un sous-domaine est accepté (`www.ikea.com` pour `ikea.com`). Une adresse IP, un port autre que 443, un lien avec identifiants sont refusés.
 - L'adresse IP est contrôlée par la connexion elle-même (adresse publique uniquement : ni locale, ni privée, ni réservée). Jusqu'à 5 redirections, chacune contrôlée comme le lien de départ.
 - L'application s'identifie honnêtement (`MonPlan3D/1.0`), sans se faire passer pour un navigateur ; sans cookies ; une seule requête, jamais réessayée.
-- Refus : 401, 403, 429, 503, page vide ou page anti-robot (CAPTCHA). Message : « Ce site ne permet pas la lecture automatique. Tu peux saisir le produit toi-même. »
+- Refus : 401, 403, 429, 503, page vide ou page anti-robot (CAPTCHA). Message : « Ce site ne permet pas la lecture automatique. Ouvre la page du produit dans ton navigateur et clique sur le favori « → Mon Plan 3D », ou saisis le produit toi-même. »
 - Prix : `offers.price` (ou `lowPrice`) en euros ; un prix réservé aux membres (`priceSpecification`) est ignoré ; un prix nul ou illisible reste `null`.
 - Dimensions : celles des données structurées ; sinon celles du texte, hors passages d'emballage. Ambiguës quand la page donne « L × P × H » sans étiquettes, « Longueur », ou une largeur plus petite que la profondeur : le formulaire le dit et propose d'inverser largeur et profondeur.
 - Photo : décision du 15/12/2026, l'utilisateur la veut. La lecture ne télécharge que la page ; la photo repérée n'est téléchargée qu'**après validation** du formulaire (case cochée par défaut), en une seconde requête soumise aux mêmes contrôles (https, site de la liste, adresse publique, redirections revérifiées, 10 s, 10 Mo au plus). Elle est vérifiée et enregistrée comme les autres images (`imageId`), puis affichée depuis le serveur local, jamais depuis le site. Un échec n'empêche pas l'ajout du produit.
@@ -391,6 +391,14 @@ Dimensions : accepter cm, mm et m, virgule décimale, et « L × P × H ». Si l
 En cas de refus (403, CAPTCHA, page vide), message simple et formulaire manuel. Ne pas tenter de contourner.
 
 Les tests utilisent des pages HTML fictives dans `fixtures/`, jamais les vrais sites.
+
+### Import depuis le navigateur (favori « → Mon Plan 3D »)
+
+Ajout de l'étape 18. Constat du 17/12/2026 : Conforama et But refusent toute lecture automatique (403 Cloudflare, `robots.txt` compris), Leroy Merlin aussi (403 sur ses pages, `robots.txt` lisible) ; un navigateur piloté par un programme, caché ou visible, est refusé de même. Ces refus ne sont pas contournés. À la place, c'est le navigateur de l'utilisateur qui envoie la page qu'il regarde.
+
+- **Favori.** `bookmarkletHref(origin)` (`src/core/pageCapture.ts`) : un lien `javascript:` à glisser dans la barre de favoris, proposé dans « Ajouter depuis un lien ». Cliqué sur la page d'un produit, il fabrique une page HTML minimale : titre, blocs `application/ld+json` (200 000 caractères au plus chacun), balises `meta`, puis chaque morceau de texte de la page dans un paragraphe, y compris le texte replié (onglets fermés), sans celui des `script`, `style`, `noscript`, `template` et `svg` (100 000 caractères au plus). Il ouvre l'application dans un nouvel onglet à `#/recevoir/<données>` (`{ v: 1, url, html }` en JSON, encodé). Le fragment n'est envoyé à aucun serveur.
+- **Réception.** L'application relit le fragment (`readReceived` : version 1, lien `http(s)` sans identifiants, 1 500 000 caractères au plus), le garde dans l'onglet (`sessionStorage`) et remplace aussitôt l'adresse par celle du dernier projet ouvert (retenu par le navigateur), sinon par l'accueil, qui invite à ouvrir un projet. La fenêtre « Ajouter depuis un lien » s'ouvre alors une seule fois avec ce produit.
+- **Lecture.** `POST /api/products/parse { url, html }` : la page reçue est lue par `extractProduct`, comme une page lue par lien (mêmes sources, mêmes provenances). Aucune requête vers le site ; la liste des sites ne s'applique pas. La réponse est toujours un `PreviewResult`. La photo reste téléchargée par le serveur après validation, avec les contrôles habituels (site de la liste) ; si le site la refuse, le produit est ajouté sans photo, avec un message.
 
 ## Bibliothèque de produits
 

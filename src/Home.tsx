@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { hasReceived } from './panels/received'
 import { api, ApiError, type ProjectSummary, type VersionInfo } from './api'
 import { createEmptyProject, parseProject } from './core/schema'
 import example from '../fixtures/appartement-test.json'
@@ -121,6 +122,12 @@ export function Home({ onOpen, onCompare }: { onOpen: (id: string) => void; onCo
       {error && (
         <div className="banner-error" role="alert" style={{ marginBottom: 24 }}>
           {error}
+        </div>
+      )}
+
+      {hasReceived() && (
+        <div className="callout" role="status" style={{ marginBottom: 24 }} data-testid="home-received">
+          Produit reçu depuis ton navigateur : ouvre un projet pour l’ajouter.
         </div>
       )}
 

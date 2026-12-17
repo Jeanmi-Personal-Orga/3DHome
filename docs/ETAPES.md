@@ -194,6 +194,17 @@ Ajout demandé le 17/12/2026. Personnaliser les sols et les murs : une matière 
 - [x] Dans le Projet, une surface sans revêtement à elle garde celui de l'Existant ; un revêtement choisi dans le Projet est « à poser », avec un prix au m² à renseigner ; décocher « À poser » le rend gratuit ; dans l'Existant, rien ne coûte
 - [x] Le budget compte la surface exacte (sol de la pièce ; faces de mur angles compris, ouvertures retirées) : tour du Séjour du fichier de test = 46,98 m² ; il regroupe les murs par pièce, matière et prix ; l'export CSV, l'impression, les variantes et les niveaux comptent ces lignes
 
+## Étape 18 : Import depuis le navigateur
+
+Ajout demandé le 17/12/2026. Conforama, But et Leroy Merlin refusent la lecture automatique, même par un navigateur piloté ; ces refus ne sont pas contournés. À la place, un favori « → Mon Plan 3D », cliqué sur la page d'un produit, envoie à l'application la page que l'utilisateur regarde. Aucune dépendance ajoutée, aucun changement du format de projet.
+
+- [x] Le constat est fait : réponse de Conforama, But et Leroy Merlin au lecteur de l'application et à un navigateur piloté
+- [x] « Ajouter depuis un lien » propose le favori « → Mon Plan 3D », à glisser dans la barre de favoris, avec son mode d'emploi
+- [x] Cliqué sur la page d'un produit de n'importe quel site, le favori ouvre l'application sur le dernier projet, avec le formulaire prérempli et la provenance de chaque valeur ; sans projet ouvert, l'accueil invite à en ouvrir un
+- [x] Aucune requête n'est faite vers le site ; la page reçue ne reste pas dans l'adresse ; rien n'est ajouté sans validation
+- [x] Les dimensions écrites dans un onglet replié de la page sont lues ; le texte des scripts ne l'est pas
+- [ ] Essayé par l'utilisateur sur une vraie page Conforama, But et Leroy Merlin
+
 ## Idées pour plus tard
 
 Aucune pour l’instant.
