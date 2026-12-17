@@ -8,9 +8,11 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { segmentIntersection, signedArea, type Vec } from '../core/geometry'
-import { computeSolids, prismTriangles, toWorld, type Pane, type WallSolid } from '../core/mesh3d'
+import { computeSolids, hubSurfaces, toWorld, wallSurfaces, type Pane, type Surfaces, type WallSolid } from '../core/mesh3d'
+import { shownFloor, shownWallFinish, type FaceKey, type Surface } from '../core/finishes'
+import { finishMaterial } from './finishTextures'
 import { computeRooms, wallsOfView, type Room } from '../core/rooms'
-import type { Item, Product, Project } from '../core/schema'
+import type { Finish, Item, Product, Project, WallSide } from '../core/schema'
 import { productOf } from '../core/furniture'
 import { FITTINGS } from '../core/fittings'
 import { runPath3d } from '../core/runs'
@@ -446,28 +448,26 @@ function Model({ project }: { project: Project }) {
   const { invalidate } = useThree()
   useEffect(() => invalidate(), [solids, rooms, selection, invalidate])
 
-  const colorOf = useMemo(() => new Map(project.walls.map((w) => [w.id, w.color])), [project])
-  const hubGeometry = useMemo(() => {
-    const sides: number[] = []
-    const caps: number[] = []
-    for (const h of solids.hubs) {
-      const t = prismTriangles(h)
-      sides.push(...t.sides)
-      caps.push(...t.caps)
-    }
-    return buildGeometry(sides, caps)
-  }, [solids])
-  useEffect(() => () => hubGeometry.dispose(), [hubGeometry])
+  const finishes = useFinishMaterials()
+  // Revêtement visible de chaque face de mur dans cette vue (dans le Projet, celui de l'Existant à défaut).
+  const faceMaterial = (key: FaceKey): THREE.Material => {
+    const [wallId, side] = key.split(':') as [string, WallSide]
+    const wall = project.walls.find((w) => w.id === wallId)
+    const f = wall ? shownWallFinish(wall, side, view) : null
+    return f ? finishes('wall', f) : materials.side
+  }
+  const hub = useMemo(() => surfaceGeometry(hubSurfaces(project, view, solids)), [project, view, solids])
+  useEffect(() => () => hub.geometry.dispose(), [hub])
 
   return (
     <group>
       {rooms.map((r) => (
-        <Floor key={r.key} room={r} selected={selection?.kind === 'room' && selection.key === r.key} materials={materials} color={r.label?.floorColor ?? null} />
+        <Floor key={r.key} room={r} selected={selection?.kind === 'room' && selection.key === r.key} materials={materials} finish={shownFloor(project, r, view)} finishes={finishes} />
       ))}
       {solids.walls.map((w) => (
-        <WallMesh key={w.wallId} solid={w} color={colorOf.get(w.wallId) ?? null} selected={selection?.kind === 'wall' && selection.id === w.wallId} materials={materials} />
+        <WallMesh key={w.wallId} project={project} solid={w} faceMaterial={faceMaterial} selected={selection?.kind === 'wall' && selection.id === w.wallId} materials={materials} />
       ))}
-      <mesh geometry={hubGeometry} material={[materials.side, materials.top]} />
+      <mesh geometry={hub.geometry} material={[...hub.faces.map(faceMaterial), materials.side, materials.top]} />
       {solids.panes.map((p) => (
         <PaneMesh key={p.openingId} pane={p} material={selection?.kind === 'opening' && selection.id === p.openingId ? materials.selectedGlass : materials.glass} />
       ))}
@@ -526,14 +526,41 @@ function Runs({ project, view, selectedId }: { project: Project; view: 'existing
   )
 }
 
-/** Géométrie à deux groupes : faces verticales (matériau 0), dessus et dessous (matériau 1). */
-function buildGeometry(sides: number[], caps: number[]): THREE.BufferGeometry {
+/**
+ * Géométrie en groupes : une par face de mur (`faces`, dans cet ordre, matériaux 0 à n − 1), puis les autres côtés
+ * (matériau n) et le dessus et le dessous (matériau n + 1). Coordonnées de texture en mètres.
+ */
+function surfaceGeometry(s: Surfaces): { geometry: THREE.BufferGeometry; faces: FaceKey[] } {
+  const faces = [...s.faces.keys()]
+  const position: number[] = []
+  const uv: number[] = []
   const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute([...sides, ...caps], 3))
-  g.addGroup(0, sides.length / 3, 0)
-  g.addGroup(sides.length / 3, caps.length / 3, 1)
+  const group = (pos: number[], uvs: number[] | null, material: number) => {
+    g.addGroup(position.length / 3, pos.length / 3, material)
+    position.push(...pos)
+    uv.push(...(uvs ?? new Array<number>((pos.length / 3) * 2).fill(0)))
+  }
+  faces.forEach((k, i) => group(s.faces.get(k)!.position, s.faces.get(k)!.uv, i))
+  group(s.plain, null, faces.length)
+  group(s.caps, null, faces.length + 1)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.computeVertexNormals()
-  return g
+  return { geometry: g, faces }
+}
+
+type FinishMaterials = (surface: Surface, f: Finish) => THREE.Material
+
+/** Matériaux des revêtements, un par surface, matière et teinte ; libérés avec la vue. */
+function useFinishMaterials(): FinishMaterials {
+  const cache = useMemo(() => new Map<string, THREE.MeshStandardMaterial>(), [])
+  useEffect(() => () => cache.forEach((m) => m.dispose()), [cache])
+  return (surface, f) => {
+    const key = `${surface}:${f.kind}:${f.color}`
+    let m = cache.get(key)
+    if (!m) cache.set(key, (m = finishMaterial(surface, f)))
+    return m
+  }
 }
 
 /** Un clic n'est pris en compte que si la souris n'a presque pas bougé (sinon c'est un glisser). */
@@ -549,22 +576,22 @@ const ShowRuns = createContext(true)
 
 type Materials = Record<'side' | 'top' | 'selectedSide' | 'selectedTop' | 'floor' | 'selectedFloor' | 'glass' | 'selectedGlass', THREE.MeshStandardMaterial>
 
-function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; selected: boolean; materials: Materials; color: string | null }) {
+function WallMesh({
+  project,
+  solid,
+  selected,
+  materials,
+  faceMaterial,
+}: {
+  project: Project
+  solid: WallSolid
+  selected: boolean
+  materials: Materials
+  faceMaterial: (key: FaceKey) => THREE.Material
+}) {
   const ref = useRef<THREE.Mesh>(null)
-  const geometry = useMemo(() => {
-    const sides: number[] = []
-    const caps: number[] = []
-    for (const p of solid.prisms) {
-      const t = prismTriangles(p)
-      sides.push(...t.sides)
-      caps.push(...t.caps)
-    }
-    return buildGeometry(sides, caps)
-  }, [solid])
+  const { geometry, faces } = useMemo(() => surfaceGeometry(wallSurfaces(project, solid)), [project, solid])
   useEffect(() => () => geometry.dispose(), [geometry])
-  // Couleur propre au mur : un matériau à lui, libéré avec lui.
-  const own = useMemo(() => (color ? new THREE.MeshStandardMaterial({ color, roughness: 0.9 }) : null), [color])
-  useEffect(() => () => own?.dispose(), [own])
   const active = useContext(ActiveLevel)
   useFrame(() => {
     if (ref.current) ref.current.visible = !active || !hiddenWalls.has(solid.wallId)
@@ -573,7 +600,7 @@ function WallMesh({ solid, selected, materials, color }: { solid: WallSolid; sel
     <mesh
       ref={ref}
       geometry={geometry}
-      material={selected ? [materials.selectedSide, materials.selectedTop] : [own ?? materials.side, materials.top]}
+      material={selected ? [...faces.map(() => materials.selectedSide), materials.selectedSide, materials.selectedTop] : [...faces.map(faceMaterial), materials.side, materials.top]}
       userData={{ wallId: solid.wallId }}
       onClick={(e) => {
         if (!active || !isClick(e) || !ref.current?.visible) return
@@ -610,7 +637,7 @@ function PaneMesh({ pane, material }: { pane: Pane; material: THREE.Material }) 
   )
 }
 
-function Floor({ room, selected, materials, color }: { room: Room; selected: boolean; materials: Materials; color: string | null }) {
+function Floor({ room, selected, materials, finish, finishes }: { room: Room; selected: boolean; materials: Materials; finish: Finish | null; finishes: FinishMaterials }) {
   const geometry = useMemo(() => {
     const pts = room.polygon
     const tris = THREE.ShapeUtils.triangulateShape(
@@ -619,24 +646,27 @@ function Floor({ room, selected, materials, color }: { room: Room; selected: boo
     )
     // Même règle que les murs : chaque triangle est tourné pour que le sol regarde vers le haut.
     const pos: number[] = []
+    const uv: number[] = []
     for (const [i, j, k] of tris) {
       const tri = [pts[i!]!, pts[j!]!, pts[k!]!]
-      for (const v of signedArea(tri) < 0 ? tri : tri.reverse()) pos.push(...toWorld(v, 0))
+      for (const v of signedArea(tri) < 0 ? tri : tri.reverse()) {
+        pos.push(...toWorld(v, 0))
+        uv.push(v.x / 1000, v.y / 1000) // en mètres : le motif garde sa taille réelle
+      }
     }
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
     g.computeVertexNormals()
     return g
   }, [room])
   useEffect(() => () => geometry.dispose(), [geometry])
-  const own = useMemo(() => (color ? new THREE.MeshStandardMaterial({ color, roughness: 1 }) : null), [color])
-  useEffect(() => () => own?.dispose(), [own])
   const active = useContext(ActiveLevel)
   const toPlan = (e: ThreeEvent<MouseEvent>): Vec => ({ x: Math.round(e.point.x * 1000), y: Math.round(e.point.z * 1000) })
   return (
     <mesh
       geometry={geometry}
-      material={selected ? materials.selectedFloor : (own ?? materials.floor)}
+      material={selected ? materials.selectedFloor : finish ? finishes('floor', finish) : materials.floor}
       onClick={(e) => {
         if (!active || !isClick(e)) return
         e.stopPropagation()

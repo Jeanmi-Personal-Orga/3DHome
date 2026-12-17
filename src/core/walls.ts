@@ -4,7 +4,7 @@
  */
 import { dist, projectOnSegment, roundVec, segmentIntersection, sub, add, scale, normalize, type Vec } from './geometry'
 import { nextId } from './ids'
-import type { Node, Opening, Project, Wall, WallStatus, WallStructure } from './schema'
+import { NO_FINISHES, type Node, type Opening, type Project, type Wall, type WallStatus, type WallStructure } from './schema'
 
 /** Deux points à moins de cette distance (mm) sont le même nœud. */
 export const NODE_TOLERANCE = 1
@@ -172,7 +172,7 @@ export function addWall(p: Project, start: Vec, end: Vec, props: WallProps): Res
     const a = onSegment[i]!
     const b = onSegment[i + 1]!
     if (a.id === b.id || wallBetween(proj, a.id, b.id)) continue
-    const wall: Wall = { id: nextId('w', proj.walls), a: a.id, b: b.id, color: null, ...props }
+    const wall: Wall = { id: nextId('w', proj.walls), a: a.id, b: b.id, finishes: NO_FINISHES, ...props }
     proj = { ...proj, walls: [...proj.walls, wall] }
     created.push(wall.id)
   }
@@ -313,7 +313,7 @@ export function setWallLength(p: Project, wallId: string, length: number): Resul
   return moveNode(p, w.b, add(a, scale(dir, length)))
 }
 
-export function updateWall(p: Project, wallId: string, patch: Partial<Pick<Wall, 'thickness' | 'height' | 'structure' | 'color'>>): Result<null> {
+export function updateWall(p: Project, wallId: string, patch: Partial<Pick<Wall, 'thickness' | 'height' | 'structure'>>): Result<null> {
   if (!getWall(p, wallId)) return fail('Mur introuvable.')
   if (patch.thickness !== undefined && !(Number.isInteger(patch.thickness) && patch.thickness > 0))
     return fail('L’épaisseur doit être positive.')

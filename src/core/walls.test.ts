@@ -115,9 +115,9 @@ describe('couper un mur', () => {
     const { project, value } = must(splitWall(p, 'w8', { x: 5000, y: 1500 }))
     const first = getWall(project, 'w8')!
     const second = getWall(project, value.newWallId)!
-    for (const k of ['thickness', 'height', 'status', 'structure', 'color'] as const) {
-      expect(first[k]).toBe(before[k])
-      expect(second[k]).toBe(before[k])
+    for (const k of ['thickness', 'height', 'status', 'structure', 'finishes'] as const) {
+      expect(first[k]).toEqual(before[k])
+      expect(second[k]).toEqual(before[k])
     }
     expect(wallLength(project, first)).toBe(1500)
     expect(wallLength(project, second)).toBe(2500)

@@ -11,7 +11,7 @@ function bigProject(id: string) {
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) p.nodes.push({ id: node(i, j), x: i * S, y: j * S })
   let w = 0
   const wall = (a: string, b: string) =>
-    p.walls.push({ id: `w${++w}`, a, b, thickness: 150, height: 2500, status: 'existing', structure: 'unknown', color: null })
+    p.walls.push({ id: `w${++w}`, a, b, thickness: 150, height: 2500, status: 'existing', structure: 'unknown', finishes: { existing: { left: null, right: null }, project: { left: null, right: null } } })
   for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++) wall(node(i, j), node(i + 1, j))
   for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) wall(node(i, j), node(i, j + 1))
   const kinds = ['double-bed', 'sofa', 'table', 'bookcase', 'fridge', 'armchair', 'desk', 'plant']

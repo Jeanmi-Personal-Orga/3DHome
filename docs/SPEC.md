@@ -16,7 +16,7 @@ Parcours type : j'importe mon plan, je retrace les murs, je passe en 3D, je cass
 | Outil de mesure | Kazaplan | Oui, étape 2 |
 | Catalogue de meubles | Les deux | Oui, générique et modifiable, étape 5 |
 | Produits de vraies marques | Les deux | Oui, par lien ou saisie, étape 7 |
-| Couleurs des murs et des sols | Les deux | Oui, version simple, étape 5 |
+| Couleurs des murs et des sols | Les deux | Oui, étape 5 ; matières (parquet, carrelage…) et coût au m², étape 17 |
 | Tracé des murs assisté depuis l'image | — | Oui, en local et avec validation, étape 6 |
 | Tableau des surfaces, liste de produits | Kazaplan | Oui, étapes 2 et 4 |
 | Captures et impression | Les deux | Oui, version simple, étape 8 |
@@ -46,6 +46,7 @@ Parcours type : j'importe mon plan, je retrace les murs, je passe en 3D, je cass
 - Vue orbitale (tourner, zoomer, déplacer) et vue intérieure à hauteur d'œil (1,60 m).
 - Murs proches de la caméra masquables pour voir l'intérieur.
 - Sélectionner un mur ou un meuble en 3D le sélectionne aussi en 2D.
+- Revêtements : sol et chaque face de mur, avec une matière (parquet, carrelage, béton ciré, moquette, peinture, faïence, lambris) et une teinte. Motifs dessinés par l'application, sans image extérieure.
 
 ### 3. Casser et construire
 
@@ -86,6 +87,7 @@ Pour un mur porteur, l'application ne propose aucun prix par défaut : la ligne 
 - Deux sous-totaux séparés, **Mobilier et équipement** et **Travaux**, puis le total.
 - Mobilier : lignes générées par les objets posés, regroupées par produit avec quantité.
 - Travaux : ligne automatique à chaque démolition, plus des lignes libres.
+- Revêtement posé dans le Projet : des travaux au m², surface calculée (sol de la pièce, faces de mur moins les ouvertures), prix à renseigner par défaut.
 - Une ligne de travaux est un forfait, ou un prix par m², par mètre ou par unité.
 - Prix par défaut de la démolition : **100 € par mur**, modifiable dans les réglages. C'est une valeur choisie par l'utilisateur, pas une estimation du marché.
 - Tous les prix sont TTC, sans calcul de TVA.

@@ -165,7 +165,7 @@ test('un meuble s’aligne contre un mur en biais', async ({ page }) => {
   // Triangle : un mur en biais de (0, 0) à (8000, 6000), soit environ 36,87°.
   data.nodes.push({ id: 'n1', x: 0, y: 0 }, { id: 'n2', x: 8000, y: 6000 }, { id: 'n3', x: 0, y: 6000 })
   for (const [w, a, b] of [['w1', 'n1', 'n2'], ['w2', 'n2', 'n3'], ['w3', 'n3', 'n1']] as const)
-    data.walls.push({ id: w, a, b, thickness: 200, height: 2500, status: 'existing', structure: 'unknown', color: null })
+    data.walls.push({ id: w, a, b, thickness: 200, height: 2500, status: 'existing', structure: 'unknown', finishes: { existing: { left: null, right: null }, project: { left: null, right: null } } })
   await page.goto('/')
   expect((await page.request.put(`/api/projects/${id}`, { data })).ok()).toBe(true)
   await page.goto(`/#/projet/${id}`)

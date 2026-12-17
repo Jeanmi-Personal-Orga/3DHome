@@ -5,9 +5,26 @@ const mm = z.number().int()
 const cents = z.number().int()
 const id = z.string().min(1)
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export const nodeSchema = z.object({ id, x: mm, y: mm })
+
+/** Revêtements (version 6) : matière d'un sol ou d'une face de mur. */
+export const FLOOR_FINISH_KINDS = ['paint', 'parquet', 'tile', 'concrete', 'carpet'] as const
+export const WALL_FINISH_KINDS = ['paint', 'tile', 'wood'] as const
+
+export const finishSchema = z.object({
+  kind: z.enum(['paint', 'parquet', 'tile', 'concrete', 'carpet', 'wood']),
+  /** Teinte, `#rrggbb` (vérifiée à la saisie ; un fichier ancien n'est pas refusé pour autant). */
+  color: z.string(),
+  /** Déjà en place ; ou à poser (travaux, vue Projet seulement). */
+  status: z.enum(['existing', 'new']),
+  /** Prix du m² posé, en centimes TTC ; `null` : à renseigner. Sans objet pour un revêtement déjà en place. */
+  unitPrice: cents.nonnegative().nullable(),
+})
+
+/** Les deux faces d'un mur : `left` du côté de `leftNormal(b − a)`, `right` de l'autre. `null` : rien de choisi. */
+export const wallSidesSchema = z.object({ left: finishSchema.nullable(), right: finishSchema.nullable() })
 
 export const wallSchema = z.object({
   id,
@@ -17,7 +34,8 @@ export const wallSchema = z.object({
   height: mm.positive(),
   status: z.enum(['existing', 'demolished', 'new']),
   structure: z.enum(['bearing', 'non-bearing', 'unknown']),
-  color: z.string().nullable(),
+  /** Revêtement de chaque face, dans chaque vue (version 6). Dans le Projet, une face sans revêtement garde celui de l'Existant. */
+  finishes: z.object({ existing: wallSidesSchema, project: wallSidesSchema }),
 })
 
 export const openingSchema = z.object({
@@ -37,7 +55,8 @@ export const roomLabelSchema = z.object({
   x: mm,
   y: mm,
   name: z.string(),
-  floorColor: z.string().nullable(),
+  /** Revêtement du sol dans cette vue (version 6) ; `null` : rien de choisi. */
+  floor: finishSchema.nullable(),
   view: z.enum(['existing', 'project']),
 })
 
@@ -214,6 +233,13 @@ export type WallStatus = Wall['status']
 export type WallStructure = Wall['structure']
 
 export type Level = z.infer<typeof levelSchema>
+export type Finish = z.infer<typeof finishSchema>
+export type FinishKind = Finish['kind']
+export type WallSides = z.infer<typeof wallSidesSchema>
+export type WallSide = keyof WallSides
+
+/** Mur sans aucun revêtement choisi. */
+export const NO_FINISHES: Wall['finishes'] = { existing: { left: null, right: null }, project: { left: null, right: null } }
 
 /** Identifiant réservé du niveau principal, dont le plan est à la racine du projet. */
 export const MAIN_LEVEL_ID = 'main'
@@ -242,6 +268,39 @@ const MIGRATIONS: Record<number, (p: Record<string, unknown>) => Record<string, 
   }),
   // 4 → 5 : modèle 3D personnel, aucun au départ, sur chaque fiche produit.
   4: (p) => ({ ...p, schemaVersion: 5, products: withoutModel(p.products) }),
+  // 5 → 6 : revêtements. La couleur d'un mur devient une peinture sur ses deux faces, celle d'un sol un sol uni ;
+  // tous deux « déjà en place », sans prix : aucun coût n'apparaît. Sans couleur, aucun revêtement.
+  5: (p) => ({
+    ...p,
+    schemaVersion: 6,
+    ...finishesV6(p),
+    levels: Array.isArray(p.levels) ? p.levels.map((l: unknown) => (typeof l === 'object' && l !== null ? { ...l, ...finishesV6(l as Record<string, unknown>) } : l)) : p.levels,
+  }),
+}
+
+const EMPTY_SIDES = { left: null, right: null }
+
+/** Version 6 : `color` des murs et `floorColor` des étiquettes de pièce deviennent des revêtements. */
+function finishesV6(plan: Record<string, unknown>): Record<string, unknown> {
+  const painted = (c: unknown) => (typeof c === 'string' ? { kind: 'paint', color: c, status: 'existing', unitPrice: null } : null)
+  const out: Record<string, unknown> = {}
+  if (Array.isArray(plan.walls))
+    out.walls = plan.walls.map((w: unknown) => {
+      if (typeof w !== 'object' || w === null) return w
+      const { color, ...rest } = w as Record<string, unknown>
+      const f = painted(color)
+      const sides = f ? { left: f, right: f } : EMPTY_SIDES
+      // Un mur ajouté dans le projet n'existe que dans la vue Projet.
+      const finishes = rest.status === 'new' ? { existing: EMPTY_SIDES, project: sides } : { existing: sides, project: EMPTY_SIDES }
+      return { ...rest, finishes }
+    })
+  if (Array.isArray(plan.roomLabels))
+    out.roomLabels = plan.roomLabels.map((l: unknown) => {
+      if (typeof l !== 'object' || l === null) return l
+      const { floorColor, ...rest } = l as Record<string, unknown>
+      return { ...rest, floor: painted(floorColor) }
+    })
+  return out
 }
 
 /** Fiches produits d'un ancien fichier : chacune reçoit `modelId: null` (projet version 5, bibliothèque version 2). */

@@ -2,6 +2,7 @@
  * Casser, restaurer, chiffrer (docs/DONNEES.md, « Coûts » et « Démolition »).
  * Argent en centimes entiers. Un prix inconnu vaut `null`, jamais 0 (CLAUDE.md, règle 5).
  */
+import { finishLines, type FinishLine } from './finishes'
 import { fittingLines, type FittingLine } from './fittings'
 import { nextId } from './ids'
 import { runLines, type RunLine } from './runs'
@@ -107,7 +108,7 @@ export type FurnitureLine = {
 
 export type WorkLine = { kind: 'work'; work: Work; amount: number | null }
 
-export type BudgetLine = FurnitureLine | WorkLine | FittingLine | RunLine
+export type BudgetLine = FurnitureLine | WorkLine | FittingLine | RunLine | FinishLine
 
 export type Budget = {
   furniture: number
@@ -143,6 +144,8 @@ export function computeBudget(p: Project): Budget {
   lines.push(...fittingLines(p))
   // Tracés (gaines, tuyaux) à créer ou à déposer : des travaux, au mètre.
   lines.push(...runLines(p))
+  // Revêtements à poser (sols, faces de murs) : des travaux, au m².
+  lines.push(...finishLines(p))
   let furniture = 0
   let works = 0
   let missingCount = 0
@@ -181,6 +184,7 @@ export function budgetCsv(p: Project, b: Budget = computeBudget(p)): string {
     if (l.kind === 'work') rows.push(['Travaux', l.work.label, qty(l.work.quantity), UNIT_LABELS[l.work.unit], euros(l.work.unitPrice), euros(l.amount), missing(l.amount)])
     if (l.kind === 'fitting') rows.push(['Travaux', l.label, qty(l.quantity), 'unité', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
     if (l.kind === 'run') rows.push(['Travaux', l.label, qty(l.quantity), 'm', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
+    if (l.kind === 'finish') rows.push(['Travaux', l.label, num(l.quantity, 2), 'm²', euros(l.unitPrice), euros(l.amount), missing(l.amount)])
   }
   rows.push([])
   rows.push(['Sous-total', 'Mobilier et équipement', '', '', '', euros(b.furniture), ''])

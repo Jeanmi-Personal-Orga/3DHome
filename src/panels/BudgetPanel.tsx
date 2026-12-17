@@ -1,10 +1,11 @@
 /** Budget (docs/SPEC.md § 6, docs/INTERFACE.md « Panneaux ») : tout est recalculé depuis le projet. */
 import { useEffect, useState } from 'react'
+import type { FinishLine } from '../core/finishes'
 import type { FittingLine } from '../core/fittings'
 import type { RunLine } from '../core/runs'
 import { addWork, computeBudget, deleteWork, updateWork, UNIT_LABELS, type BudgetLine, type WorkLine } from '../core/costs'
 import { computeProjectBudget, projectBudgetCsv } from '../core/levels'
-import { formatLength, formatMoney, moneyToInput, parseMoney } from '../core/format'
+import { formatArea, formatLength, formatMoney, moneyToInput, parseMoney } from '../core/format'
 import type { Project, Work } from '../core/schema'
 import { isPriceStale } from '../core/productImport'
 import { useEditorStore } from '../store/editorStore'
@@ -29,6 +30,7 @@ export function BudgetPanel({ project, doc }: { project: Project; doc: Project }
   const works = missingFirst(budget.lines.filter((l): l is WorkLine => l.kind === 'work'))
   const fittings = missingFirst(budget.lines.filter((l): l is FittingLine => l.kind === 'fitting'))
   const runs = missingFirst(budget.lines.filter((l): l is RunLine => l.kind === 'run'))
+  const finishes = missingFirst(budget.lines.filter((l): l is FinishLine => l.kind === 'finish'))
   const { notify } = useEditorStore.getState()
 
   const exportCsv = () => {
@@ -138,6 +140,30 @@ export function BudgetPanel({ project, doc }: { project: Project; doc: Project }
                   {l.label}
                 </button>
                 <span className="qty"> · {formatLength(l.length, 'm')}</span>
+              </span>
+              <span className="amount">{l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {finishes.length > 0 && (
+        <ul className="budget-lines" data-testid="budget-finishes">
+          {finishes.map((l) => (
+            <li key={l.key} className={l.amount === null ? 'missing' : undefined}>
+              <span>
+                <button
+                  type="button"
+                  className="line-link"
+                  title="Voir la surface ; le prix au m² se renseigne dans ses propriétés"
+                  onClick={() => {
+                    const st = useEditorStore.getState()
+                    if (st.view !== 'project') st.setView('project')
+                    st.select(l.target.kind === 'wall' ? { kind: 'wall', id: l.target.id } : { kind: 'room', key: l.target.key, at: l.target.at })
+                  }}
+                >
+                  {l.label}
+                </button>
+                <span className="qty"> · {formatArea(l.area)}</span>
               </span>
               <span className="amount">{l.amount === null ? 'Prix à renseigner' : formatMoney(l.amount)}</span>
             </li>

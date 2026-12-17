@@ -168,6 +168,13 @@ function BudgetTable({ budget, totalLabel, testId }: { budget: Budget; totalLabe
               <td>{money(l.unitPrice)}</td>
               <td>{money(l.amount)}</td>
             </tr>
+          ) : l.kind === 'finish' ? (
+            <tr key={l.key}>
+              <td>{l.label}</td>
+              <td>{formatArea(l.area)}</td>
+              <td>{l.unitPrice === null ? 'à renseigner' : `${formatMoney(l.unitPrice)} / m²`}</td>
+              <td>{money(l.amount)}</td>
+            </tr>
           ) : l.kind === 'run' ? (
             <tr key={l.key}>
               <td>{l.label}</td>
